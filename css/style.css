@@ -90,6 +90,23 @@ body {
 .icon-jade { color: var(--jade-bright); }
 .icon-heart { color: #f0958b; }
 .icon-wave { color: var(--gold); }
+.icon-stability { color: #90d5c8; }
+
+.hud-pill.warning {
+  border-color: var(--gold);
+  box-shadow: 0 0 12px rgba(228, 198, 120, 0.28);
+}
+
+.hud-pill.critical {
+  border-color: var(--danger);
+  box-shadow: 0 0 14px rgba(226, 120, 108, 0.45);
+  animation: pulseWarn 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes pulseWarn {
+  from { transform: scale(1); }
+  to { transform: scale(1.04); }
+}
 
 .hud-label {
   color: var(--muted);

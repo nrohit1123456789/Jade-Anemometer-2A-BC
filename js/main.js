@@ -21,6 +21,8 @@
     hudJade: document.getElementById("hud-jade"),
     hudLives: document.getElementById("hud-lives"),
     hudWave: document.getElementById("hud-wave"),
+    hudStability: document.getElementById("hud-stability"),
+    hudStabilityPill: document.getElementById("hud-stability-pill"),
     hudWindText: document.getElementById("hud-wind-text"),
     windArrow: document.getElementById("wind-arrow"),
     rotorSlider: document.getElementById("rotor-angle-slider"),
@@ -117,6 +119,11 @@
       el.hudJade.textContent = s.jade;
       el.hudLives.textContent = s.lives;
       el.hudWave.textContent = `${s.wave} / ${s.totalWaves}`;
+      if (el.hudStability && el.hudStabilityPill) {
+        el.hudStability.textContent = `${s.stability}%`;
+        el.hudStabilityPill.classList.toggle("warning", s.crackLevel === 2);
+        el.hudStabilityPill.classList.toggle("critical", s.crackLevel >= 3);
+      }
       el.hudWindText.textContent = `${s.wind.label} · ${s.wind.speed} kt`;
       el.windArrow.style.transform = `translate(-50%, -50%) rotate(${(s.wind.angle * 180) / Math.PI}deg)`;
       if (el.hudRotorAngle) el.hudRotorAngle.textContent = `${s.rotorAngleDeg}°`;

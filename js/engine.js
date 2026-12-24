@@ -120,6 +120,11 @@
       this.tutorialSelectedT2 = false;
       this.tutorialMatchedT2 = false;
       this.spotlightAngle = 0;
+
+      // Counterweight & stability mechanics (0..100)
+      this.stability = 100;
+      this.crackLevel = 0;
+      this.stabilityWarningShown = false;
       this.emitState();
     }
 
@@ -712,6 +717,40 @@
         if (pp.life <= 0) this.popups.splice(i, 1);
       }
 
+      // Counterweight stability update (gentle, fair drain at extreme angles; steady recovery in safe zone)
+      const extremeAngle = this.rotorAngleDeg < 12 || this.rotorAngleDeg > 78;
+      const anyAligned = this.towers.some((t) => t.windAligned);
+      if (this.spawnQueue.length > 0 || this.enemies.length > 0) {
+        if (extremeAngle) {
+          this.stability = Math.max(0, this.stability - dt * 5.2);
+        } else if (anyAligned) {
+          this.stability = Math.min(100, this.stability + dt * 4.5);
+        } else {
+          this.stability = Math.min(100, this.stability + dt * 2.2);
+        }
+      } else {
+        this.stability = Math.min(100, this.stability + dt * 6);
+      }
+
+      const nextCrack = this.stability <= 25 ? 3 : this.stability <= 50 ? 2 : this.stability <= 75 ? 1 : 0;
+      if (nextCrack > this.crackLevel) {
+        this.crackLevel = nextCrack;
+        if (nextCrack === 2) {
+          this.addPopup(638, 198, "Counterweight Cracking!", "#e4c678");
+        } else if (nextCrack === 3) {
+          this.addPopup(638, 198, "Critical Stability!", "#e2786c");
+        }
+        this.emitState();
+      } else if (nextCrack < this.crackLevel) {
+        this.crackLevel = nextCrack;
+        this.emitState();
+      }
+
+      if (this.stability <= 0) {
+        this.state.transition(GameState.GAME_OVER, "counterweight_collapsed");
+        return;
+      }
+
       // Check victory & unlock next level
       if (this.wave === this.getTotalWaves() && this.spawnQueue.length === 0 && this.enemies.length === 0) {
         const lvlId = (C.LEVELS[this.currentLevelIndex] || C.LEVELS[0]).id;
@@ -823,6 +862,7 @@
 
       // Centerpiece realistic jade anemometer rotor
       this.drawJadeAnemometerRotor(ctx, 570, 232);
+      this.drawCounterweight(ctx, 640, 232);
 
       // Enemies
       for (const e of this.enemies) {
@@ -1124,6 +1164,66 @@
       ctx.restore();
     }
 
+    drawCounterweight(ctx, x, y) {
+      const shake = this.crackLevel >= 2 ? Math.sin(this.time * (this.crackLevel === 3 ? 38 : 18)) * this.crackLevel : 0;
+      const pct = Math.max(0, Math.min(1, this.stability / 100));
+
+      ctx.save();
+      ctx.translate(x + shake, y);
+
+      // Suspension beam from rotor plinth
+      ctx.strokeStyle = "#8a8572";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-40, -14);
+      ctx.lineTo(0, -14);
+      ctx.lineTo(0, -4);
+      ctx.stroke();
+
+      // Carved stone counterweight block
+      ctx.fillStyle = this.crackLevel >= 3 ? "#5a3d3b" : "#3a4942";
+      ctx.strokeStyle = this.crackLevel >= 3 ? "#e2786c" : this.crackLevel >= 2 ? "#e4c678" : "#8a8572";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-16, -4, 32, 34, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Progressive crack lines
+      if (this.crackLevel >= 1) {
+        ctx.strokeStyle = this.crackLevel >= 3 ? "#ffb0a6" : "#e4c678";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-4, -3);
+        ctx.lineTo(2, 7);
+        ctx.lineTo(-2, 14);
+        ctx.stroke();
+      }
+      if (this.crackLevel >= 2) {
+        ctx.beginPath();
+        ctx.moveTo(2, 7);
+        ctx.lineTo(10, 13);
+        ctx.moveTo(-2, 14);
+        ctx.lineTo(-8, 22);
+        ctx.stroke();
+      }
+      if (this.crackLevel >= 3) {
+        ctx.beginPath();
+        ctx.moveTo(-11, 4);
+        ctx.lineTo(-2, 14);
+        ctx.lineTo(8, 26);
+        ctx.stroke();
+      }
+
+      // Stability gauge bar below block
+      ctx.fillStyle = "rgba(11, 25, 21, 0.85)";
+      ctx.fillRect(-18, 35, 36, 5);
+      ctx.fillStyle = pct > 0.5 ? "#5ed4a8" : pct > 0.25 ? "#e4c678" : "#e2786c";
+      ctx.fillRect(-18, 35, 36 * pct, 5);
+
+      ctx.restore();
+    }
+
     drawEnemy(ctx, e) {
       const { x, y, type } = e;
       ctx.save();
@@ -1203,6 +1303,8 @@
           progress: this.progress,
           wind: this.wind,
           rotorAngleDeg: Math.round(this.rotorTargetAngleDeg),
+          stability: Math.round(this.stability),
+          crackLevel: this.crackLevel,
           speedMult: this.speedMult,
           waveActive: this.spawnQueue.length > 0,
           buildTowerId: this.buildTowerId,
