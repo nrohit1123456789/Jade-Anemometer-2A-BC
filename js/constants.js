@@ -132,6 +132,45 @@
     [{ type: "husk", count: 8, interval: 0.95 }, { type: "sprite", count: 12, interval: 0.5 }, { type: "moth", count: 12, interval: 0.38 }],
   ];
 
+  const LEVELS = [
+    {
+      id: 1,
+      name: "Dawn Courtyard",
+      description: "2 starter towers · Learn rotor angle & wind matching",
+      waves: 3,
+      jade: 240,
+      lives: 20,
+      starters: [
+        { defIndex: 0, c: 2, r: 3, target: 42 },
+        { defIndex: 1, c: 4, r: 5, target: 58 },
+      ],
+    },
+    {
+      id: 2,
+      name: "Koi Terrace",
+      description: "Stronger breezes · Mixed beetles, moths & husks",
+      waves: 6,
+      jade: 220,
+      lives: 18,
+      starters: [
+        { defIndex: 0, c: 2, r: 3, target: 36 },
+        { defIndex: 2, c: 6, r: 5, target: 62 },
+      ],
+    },
+    {
+      id: 3,
+      name: "Jade Sanctum",
+      description: "Full 10-wave defense · Master the courtyard winds",
+      waves: 10,
+      jade: 200,
+      lives: 16,
+      starters: [
+        { defIndex: 1, c: 4, r: 5, target: 48 },
+        { defIndex: 3, c: 8, r: 4, target: 64 },
+      ],
+    },
+  ];
+
   window.JADE_CONFIG = {
     TILE_SIZE,
     GRID_COLS,
@@ -145,5 +184,6 @@
     TOWER_DEFS,
     ENEMY_TYPES,
     WAVES,
+    LEVELS,
   };
 })();

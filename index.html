@@ -75,7 +75,8 @@
             </p>
             <div class="menu-actions">
               <button id="btn-play" class="btn btn-primary btn-lg" type="button">Play Game</button>
-              <button id="btn-howto" class="btn btn-secondary btn-lg" type="button">How to Play</button>
+              <button id="btn-levels" class="btn btn-secondary btn-lg" type="button">Select Level</button>
+              <button id="btn-howto" class="btn btn-ghost btn-lg" type="button">How to Play</button>
             </div>
             <div class="menu-footer">
               <span>HTML5 Canvas</span>
@@ -83,6 +84,18 @@
               <span>Vanilla JS</span>
               <span>·</span>
               <button id="btn-menu-sound" class="link-btn" type="button">Sound: On</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Selection Overlay -->
+        <section id="level-select-overlay" class="overlay hidden" aria-label="Level selection">
+          <div class="modal-card modal-levels">
+            <p class="menu-eyebrow">Courtyard Chapters</p>
+            <h2>Select Level</h2>
+            <div id="level-grid" class="level-grid"></div>
+            <div class="modal-actions">
+              <button id="btn-levels-close" class="btn btn-ghost" type="button">Back to Menu</button>
             </div>
           </div>
         </section>

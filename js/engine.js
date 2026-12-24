@@ -51,18 +51,48 @@
       this.draggingTower = null;
       this.dragMoved = false;
 
+      // Level progression (persisted in localStorage)
+      this.storageKey = "jade_anemometer_progress_v1";
+      this.currentLevelIndex = 0;
+      this.progress = this.loadProgress();
+
       this.resetState();
       this.bindEvents();
       this.startLoop();
     }
 
+    loadProgress() {
+      try {
+        const raw = localStorage.getItem(this.storageKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            unlockedLevel: Math.max(1, Math.min(C.LEVELS.length, Number(parsed.unlockedLevel) || 1)),
+            completed: Array.isArray(parsed.completed) ? parsed.completed : [],
+          };
+        }
+      } catch (e) {}
+      return { unlockedLevel: 1, completed: [] };
+    }
+
+    saveProgress() {
+      try {
+        localStorage.setItem(this.storageKey, JSON.stringify(this.progress));
+      } catch (e) {}
+    }
+
+    getTotalWaves() {
+      const lvl = C.LEVELS[this.currentLevelIndex] || C.LEVELS[0];
+      return Math.min(lvl.waves, C.WAVES.length);
+    }
+
     resetState() {
-      this.jade = 240;
-      this.lives = 20;
+      const lvl = C.LEVELS[this.currentLevelIndex] || C.LEVELS[0];
+      this.jade = lvl.jade;
+      this.lives = lvl.lives;
       this.wave = 0;
       this.windIndex = 0;
       this.wind = C.WIND_DIRS[0];
-      this.towers = [];
       this.enemies = [];
       this.projectiles = [];
       this.particles = [];
@@ -70,24 +100,29 @@
       this.spawnQueue = [];
       this.spawnTimer = 0;
 
-      // Level 1 starter setup: 2 pre-placed towers with simple, achievable targets
-      const t1 = new Tower(C.TOWER_DEFS[0], 2, 3, C.TILE_SIZE, this.wind);
-      t1.targetValue = 42;
-      t1.ensureAchievableTarget(this.wind.speed);
-      t1.updateWindAndGauge(this.wind, 1, this.rotorAngleDeg);
-
-      const t2 = new Tower(C.TOWER_DEFS[1], 4, 5, C.TILE_SIZE, this.wind);
-      t2.targetValue = 58;
-      t2.ensureAchievableTarget(this.wind.speed);
-      t2.updateWindAndGauge(this.wind, 1, this.rotorAngleDeg);
-
-      this.towers = [t1, t2];
-      this.selectedTower = t1;
-      this.tutorialDismissed = false;
+      // Pre-place starter towers for the current level
+      this.towers = lvl.starters.map((s) => {
+        const t = new Tower(C.TOWER_DEFS[s.defIndex], s.c, s.r, C.TILE_SIZE, this.wind);
+        t.targetValue = s.target;
+        t.ensureAchievableTarget(this.wind.speed);
+        t.updateWindAndGauge(this.wind, 1, this.rotorAngleDeg);
+        return t;
+      });
+      this.selectedTower = this.towers[0] || null;
+      this.tutorialDismissed = this.currentLevelIndex !== 0;
       this.tutorialMatchedT1 = false;
       this.tutorialSelectedT2 = false;
       this.tutorialMatchedT2 = false;
       this.emitState();
+    }
+
+    startLevel(index) {
+      if (index < 0 || index >= C.LEVELS.length) return false;
+      if (index + 1 > this.progress.unlockedLevel) return false;
+      this.currentLevelIndex = index;
+      this.resetState();
+      this.state.transition(GameState.PLAYING, "start_level");
+      return true;
     }
 
     startGame() {
@@ -158,7 +193,7 @@
     sendNextWave() {
       if (!this.state.is(GameState.PLAYING)) return;
       if (this.spawnQueue.length > 0) return;
-      if (this.wave >= C.WAVES.length) return;
+      if (this.wave >= this.getTotalWaves()) return;
 
       const waveGroups = C.WAVES[this.wave];
       this.wave += 1;
@@ -666,8 +701,16 @@
         if (pp.life <= 0) this.popups.splice(i, 1);
       }
 
-      // Check victory
-      if (this.wave === C.WAVES.length && this.spawnQueue.length === 0 && this.enemies.length === 0) {
+      // Check victory & unlock next level
+      if (this.wave === this.getTotalWaves() && this.spawnQueue.length === 0 && this.enemies.length === 0) {
+        const lvlId = (C.LEVELS[this.currentLevelIndex] || C.LEVELS[0]).id;
+        if (!this.progress.completed.includes(lvlId)) {
+          this.progress.completed.push(lvlId);
+        }
+        if (this.progress.unlockedLevel < Math.min(C.LEVELS.length, lvlId + 1)) {
+          this.progress.unlockedLevel = Math.min(C.LEVELS.length, lvlId + 1);
+        }
+        this.saveProgress();
         Sound.victory();
         this.state.transition(GameState.WIN, "waves_cleared");
       }
@@ -1085,7 +1128,10 @@
           jade: this.jade,
           lives: this.lives,
           wave: this.wave,
-          totalWaves: C.WAVES.length,
+          totalWaves: this.getTotalWaves(),
+          levelIndex: this.currentLevelIndex,
+          levelName: (C.LEVELS[this.currentLevelIndex] || C.LEVELS[0]).name,
+          progress: this.progress,
           wind: this.wind,
           rotorAngleDeg: Math.round(this.rotorTargetAngleDeg),
           speedMult: this.speedMult,

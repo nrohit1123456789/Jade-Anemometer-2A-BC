@@ -10,6 +10,8 @@
     hudTop: document.getElementById("hud-top"),
     hudBottom: document.getElementById("hud-bottom"),
     menuOverlay: document.getElementById("menu-overlay"),
+    levelSelectOverlay: document.getElementById("level-select-overlay"),
+    levelGrid: document.getElementById("level-grid"),
     howtoOverlay: document.getElementById("howto-overlay"),
     pauseOverlay: document.getElementById("pause-overlay"),
     endOverlay: document.getElementById("end-overlay"),
@@ -58,6 +60,33 @@
       `;
       btn.addEventListener("click", () => game.selectBuildTower(def.id));
       el.towerBar.appendChild(btn);
+    });
+  }
+
+  function renderLevelGrid(game, progress) {
+    if (!el.levelGrid) return;
+    el.levelGrid.innerHTML = "";
+    C.LEVELS.forEach((lvl, idx) => {
+      const unlocked = lvl.id <= progress.unlockedLevel;
+      const completed = progress.completed.includes(lvl.id);
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = `level-card${unlocked ? "" : " locked"}${completed ? " completed" : ""}`;
+      card.disabled = !unlocked;
+      const badgeText = completed ? "Completed" : unlocked ? "Unlocked" : "Locked";
+      card.innerHTML = `
+        <span class="level-badge">Level ${lvl.id} · ${badgeText}</span>
+        <h3>${lvl.name}</h3>
+        <p>${lvl.description}</p>
+        <p style="color:var(--gold);font-weight:700">${lvl.waves} Waves</p>
+      `;
+      if (unlocked) {
+        card.addEventListener("click", () => {
+          el.levelSelectOverlay.classList.add("hidden");
+          game.startLevel(idx);
+        });
+      }
+      el.levelGrid.appendChild(card);
     });
   }
 
@@ -112,6 +141,8 @@
         el.tutorialBanner.classList.add("hidden");
       }
 
+      renderLevelGrid(game, s.progress);
+
       if (s.selectedTower && s.selectedStats) {
         const t = s.selectedTower;
         const st = s.selectedStats;
@@ -133,6 +164,11 @@
 
   // Button bindings
   document.getElementById("btn-play").addEventListener("click", () => game.startGame());
+  document.getElementById("btn-levels").addEventListener("click", () => {
+    renderLevelGrid(game, game.progress);
+    el.levelSelectOverlay.classList.remove("hidden");
+  });
+  document.getElementById("btn-levels-close").addEventListener("click", () => el.levelSelectOverlay.classList.add("hidden"));
   document.getElementById("btn-howto").addEventListener("click", () => el.howtoOverlay.classList.remove("hidden"));
   document.getElementById("btn-howto-close").addEventListener("click", () => el.howtoOverlay.classList.add("hidden"));
   document.getElementById("btn-wave").addEventListener("click", () => game.sendNextWave());
