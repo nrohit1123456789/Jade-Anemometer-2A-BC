@@ -1,0 +1,152 @@
+(function () {
+  "use strict";
+
+  const C = window.JADE_CONFIG;
+  const Sound = window.JadeSound;
+  const canvas = document.getElementById("game-canvas");
+
+  const el = {
+    hudTop: document.getElementById("hud-top"),
+    hudBottom: document.getElementById("hud-bottom"),
+    menuOverlay: document.getElementById("menu-overlay"),
+    howtoOverlay: document.getElementById("howto-overlay"),
+    pauseOverlay: document.getElementById("pause-overlay"),
+    endOverlay: document.getElementById("end-overlay"),
+    endEyebrow: document.getElementById("end-eyebrow"),
+    endTitle: document.getElementById("end-title"),
+    endSummary: document.getElementById("end-summary"),
+    hudJade: document.getElementById("hud-jade"),
+    hudLives: document.getElementById("hud-lives"),
+    hudWave: document.getElementById("hud-wave"),
+    hudWindText: document.getElementById("hud-wind-text"),
+    windArrow: document.getElementById("wind-arrow"),
+    btnWave: document.getElementById("btn-wave"),
+    btnSpeed: document.getElementById("btn-speed"),
+    btnSound: document.getElementById("btn-sound"),
+    btnMenuSound: document.getElementById("btn-menu-sound"),
+    btnPause: document.getElementById("btn-pause"),
+    towerBar: document.getElementById("tower-bar"),
+    inspector: document.getElementById("tower-inspector"),
+    inspName: document.getElementById("insp-name"),
+    inspLevel: document.getElementById("insp-level"),
+    inspStats: document.getElementById("insp-stats"),
+    btnUpgrade: document.getElementById("btn-upgrade"),
+    btnSell: document.getElementById("btn-sell"),
+  };
+
+  function buildTowerBar(game) {
+    el.towerBar.innerHTML = "";
+    C.TOWER_DEFS.forEach((def) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tower-card";
+      btn.dataset.id = def.id;
+      btn.innerHTML = `
+        <div class="tower-swatch" style="background:${def.color}">${def.symbol}</div>
+        <div class="tower-info">
+          <span class="tower-name">${def.name} <small style="color:var(--muted)">[${def.key}]</small></span>
+          <span class="tower-role">${def.role}</span>
+          <span class="tower-cost">◈ ${def.cost}</span>
+        </div>
+      `;
+      btn.addEventListener("click", () => game.selectBuildTower(def.id));
+      el.towerBar.appendChild(btn);
+    });
+  }
+
+  function updateSoundLabels() {
+    el.btnSound.textContent = Sound.enabled ? "Sound On" : "Sound Off";
+    el.btnMenuSound.textContent = Sound.enabled ? "Sound: On" : "Sound: Off";
+  }
+
+  const game = new window.JadeAnemometerGame(canvas, {
+    onState(s) {
+      const inGame = s.mode === "playing" || s.mode === "paused";
+      el.hudTop.classList.toggle("hidden", !inGame);
+      el.hudBottom.classList.toggle("hidden", !inGame);
+      el.menuOverlay.classList.toggle("hidden", s.mode !== "menu");
+      el.pauseOverlay.classList.toggle("hidden", s.mode !== "paused");
+      el.endOverlay.classList.toggle("hidden", s.mode !== "gameover" && s.mode !== "victory");
+
+      if (s.mode === "victory") {
+        el.endEyebrow.textContent = "Courtyard Restored";
+        el.endTitle.textContent = "Victory";
+        el.endSummary.textContent = `You defended the Jade Shrine through all ${s.totalWaves} waves with ${s.lives} Harmony remaining.`;
+      } else if (s.mode === "gameover") {
+        el.endEyebrow.textContent = "Shrine Overrun";
+        el.endTitle.textContent = "Defeat";
+        el.endSummary.textContent = `The blight reached the shrine on Wave ${s.wave}. Adjust your towers and try again.`;
+      }
+
+      el.hudJade.textContent = s.jade;
+      el.hudLives.textContent = s.lives;
+      el.hudWave.textContent = `${s.wave} / ${s.totalWaves}`;
+      el.hudWindText.textContent = `${s.wind.label} · ${s.wind.speed} kt`;
+      el.windArrow.style.transform = `translate(-50%, -50%) rotate(${(s.wind.angle * 180) / Math.PI}deg)`;
+      el.btnSpeed.textContent = `${s.speedMult}×`;
+      el.btnWave.disabled = s.waveActive || s.wave >= s.totalWaves;
+      el.btnWave.textContent = s.wave >= s.totalWaves ? "Final Wave" : s.waveActive ? "Wave Active" : `Send Wave ${s.wave + 1}`;
+
+      Array.from(el.towerBar.children).forEach((card) => {
+        const def = C.TOWER_DEFS.find((d) => d.id === card.dataset.id);
+        card.classList.toggle("selected", s.buildTowerId === def.id);
+        card.classList.toggle("unaffordable", s.jade < def.cost);
+      });
+
+      if (s.selectedTower && s.selectedStats) {
+        const t = s.selectedTower;
+        const st = s.selectedStats;
+        el.inspector.classList.remove("hidden");
+        el.inspName.textContent = t.def.name;
+        el.inspLevel.textContent = `Lv ${t.level}${st.windAligned ? " · Wind+" : ""}`;
+        el.inspStats.textContent = `DMG ${st.damage} · RNG ${st.range} · SPD ${st.fireRate}/s`;
+        el.btnUpgrade.disabled = t.level >= 3 || s.jade < st.upgradeCost;
+        el.btnUpgrade.textContent = t.level >= 3 ? "Max Level" : `Upgrade (${st.upgradeCost})`;
+        el.btnSell.textContent = `Sell (+${st.sellValue})`;
+      } else {
+        el.inspector.classList.add("hidden");
+      }
+    },
+  });
+
+  buildTowerBar(game);
+  updateSoundLabels();
+
+  // Button bindings
+  document.getElementById("btn-play").addEventListener("click", () => game.startGame());
+  document.getElementById("btn-howto").addEventListener("click", () => el.howtoOverlay.classList.remove("hidden"));
+  document.getElementById("btn-howto-close").addEventListener("click", () => el.howtoOverlay.classList.add("hidden"));
+  document.getElementById("btn-wave").addEventListener("click", () => game.sendNextWave());
+  document.getElementById("btn-speed").addEventListener("click", () => game.toggleSpeed());
+  document.getElementById("btn-pause").addEventListener("click", () => game.togglePause());
+  document.getElementById("btn-resume").addEventListener("click", () => game.togglePause());
+  document.getElementById("btn-restart-pause").addEventListener("click", () => game.startGame());
+  document.getElementById("btn-menu-pause").addEventListener("click", () => game.goToMenu());
+  document.getElementById("btn-play-again").addEventListener("click", () => game.startGame());
+  document.getElementById("btn-menu-end").addEventListener("click", () => game.goToMenu());
+  document.getElementById("btn-upgrade").addEventListener("click", () => game.upgradeSelected());
+  document.getElementById("btn-sell").addEventListener("click", () => game.sellSelected());
+
+  const onToggleSound = () => {
+    Sound.toggle();
+    updateSoundLabels();
+  };
+  el.btnSound.addEventListener("click", onToggleSound);
+  el.btnMenuSound.addEventListener("click", onToggleSound);
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", (e) => {
+    if (game.mode !== "playing" && game.mode !== "paused") return;
+    if (e.key === "p" || e.key === "P") {
+      game.togglePause();
+    } else if (e.key === "Escape") {
+      game.clearSelection();
+    } else if (e.key === " ") {
+      e.preventDefault();
+      game.sendNextWave();
+    } else if (["1", "2", "3", "4"].includes(e.key)) {
+      const def = C.TOWER_DEFS[Number(e.key) - 1];
+      if (def) game.selectBuildTower(def.id);
+    }
+  });
+})();

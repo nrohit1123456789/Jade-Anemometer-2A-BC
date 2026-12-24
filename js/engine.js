@@ -1,0 +1,853 @@
+(function () {
+  "use strict";
+
+  const C = window.JADE_CONFIG;
+  const Sound = window.JadeSound;
+
+  function cellKey(c, r) {
+    return `${c},${r}`;
+  }
+
+  class JadeAnemometerGame {
+    constructor(canvas, callbacks) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext("2d");
+      this.cb = callbacks || {};
+
+      this.pathSet = new Set(C.PATH_CELLS.map((p) => cellKey(p.c, p.r)));
+      this.pondSet = new Set(C.POND_CELLS.map((p) => cellKey(p.c, p.r)));
+      this.propSet = new Set(C.PROP_CELLS.map((p) => cellKey(p.c, p.r)));
+
+      this.waypoints = C.PATH_CELLS.map((p) => ({
+        x: p.c * C.TILE_SIZE + C.TILE_SIZE / 2,
+        y: p.r * C.TILE_SIZE + C.TILE_SIZE / 2,
+      }));
+
+      this.bgCanvas = document.createElement("canvas");
+      this.bgCanvas.width = C.CANVAS_WIDTH;
+      this.bgCanvas.height = C.CANVAS_HEIGHT;
+      this.renderStaticBackground();
+
+      this.petals = this.createPetals(28);
+      this.ripples = [];
+      this.time = 0;
+      this.lastTs = 0;
+      this.rafId = null;
+
+      this.mode = "menu"; // menu | playing | paused | gameover | victory
+      this.speedMult = 1;
+      this.hoverCell = null;
+      this.buildTowerId = C.TOWER_DEFS[0].id;
+      this.selectedTower = null;
+
+      this.resetState();
+      this.bindEvents();
+      this.startLoop();
+    }
+
+    resetState() {
+      this.jade = 240;
+      this.lives = 20;
+      this.wave = 0;
+      this.windIndex = 0;
+      this.wind = C.WIND_DIRS[0];
+      this.towers = [];
+      this.enemies = [];
+      this.projectiles = [];
+      this.particles = [];
+      this.popups = [];
+      this.spawnQueue = [];
+      this.spawnTimer = 0;
+      this.selectedTower = null;
+      this.emitState();
+    }
+
+    startGame() {
+      this.resetState();
+      this.mode = "playing";
+      this.emitState();
+    }
+
+    goToMenu() {
+      this.mode = "menu";
+      this.selectedTower = null;
+      this.emitState();
+    }
+
+    togglePause() {
+      if (this.mode === "playing") {
+        this.mode = "paused";
+        this.emitState();
+      } else if (this.mode === "paused") {
+        this.mode = "playing";
+        this.emitState();
+      }
+    }
+
+    toggleSpeed() {
+      this.speedMult = this.speedMult === 1 ? 2 : 1;
+      this.emitState();
+    }
+
+    selectBuildTower(id) {
+      this.buildTowerId = this.buildTowerId === id ? null : id;
+      this.selectedTower = null;
+      this.emitState();
+    }
+
+    clearSelection() {
+      this.buildTowerId = null;
+      this.selectedTower = null;
+      this.emitState();
+    }
+
+    sendNextWave() {
+      if (this.mode !== "playing") return;
+      if (this.spawnQueue.length > 0) return;
+      if (this.wave >= C.WAVES.length) return;
+
+      const waveGroups = C.WAVES[this.wave];
+      this.wave += 1;
+      this.windIndex = (this.windIndex + 1 + Math.floor(Math.random() * 2)) % C.WIND_DIRS.length;
+      this.wind = C.WIND_DIRS[this.windIndex];
+
+      for (const g of waveGroups) {
+        for (let i = 0; i < g.count; i++) {
+          this.spawnQueue.push({ type: g.type, delay: g.interval });
+        }
+      }
+      this.spawnTimer = 0.05;
+      Sound.waveStart();
+      this.addPopup(C.CANVAS_WIDTH / 2, 72, `Wave ${this.wave} · Wind ${this.wind.label}`, "#e4c678");
+      this.emitState();
+    }
+
+    canBuildAt(c, r) {
+      if (c < 0 || r < 0 || c >= C.GRID_COLS || r >= C.GRID_ROWS) return false;
+      const k = cellKey(c, r);
+      if (this.pathSet.has(k) || this.pondSet.has(k) || this.propSet.has(k)) return false;
+      return !this.towers.some((t) => t.c === c && t.r === r);
+    }
+
+    getTowerStats(t) {
+      const lvlMult = 1 + (t.level - 1) * 0.42;
+      const windAligned = Math.cos(this.wind.angle - t.aimAngle) > 0.35;
+      return {
+        damage: Math.round(t.def.damage * lvlMult),
+        range: Math.round(t.def.range + (t.level - 1) * 16 + (windAligned ? 14 : 0)),
+        fireRate: +(t.def.fireRate * (1 + (t.level - 1) * 0.14) * (windAligned ? 1.18 : 1)).toFixed(2),
+        upgradeCost: Math.round(t.def.cost * 0.85 * t.level),
+        sellValue: Math.round(t.invested * 0.7),
+        windAligned,
+      };
+    }
+
+    upgradeSelected() {
+      const t = this.selectedTower;
+      if (!t || t.level >= 3) return;
+      const stats = this.getTowerStats(t);
+      if (this.jade < stats.upgradeCost) return;
+      this.jade -= stats.upgradeCost;
+      t.invested += stats.upgradeCost;
+      t.level += 1;
+      Sound.upgradeTower();
+      this.spawnBurst(t.x, t.y, "#e4c678", 12);
+      this.addPopup(t.x, t.y - 24, `Lv ${t.level}!`, "#e4c678");
+      this.emitState();
+    }
+
+    sellSelected() {
+      const t = this.selectedTower;
+      if (!t) return;
+      const stats = this.getTowerStats(t);
+      this.jade += stats.sellValue;
+      this.towers = this.towers.filter((item) => item !== t);
+      this.selectedTower = null;
+      Sound.sellTower();
+      this.addPopup(t.x, t.y - 14, `+${stats.sellValue}`, "#5ed4a8");
+      this.emitState();
+    }
+
+    bindEvents() {
+      this.canvas.addEventListener("mousemove", (e) => {
+        const { c, r } = this.pointerToCell(e);
+        this.hoverCell = { c, r };
+      });
+      this.canvas.addEventListener("mouseleave", () => {
+        this.hoverCell = null;
+      });
+      this.canvas.addEventListener("click", (e) => {
+        if (this.mode !== "playing") return;
+        const { c, r } = this.pointerToCell(e);
+        const existing = this.towers.find((t) => t.c === c && t.r === r);
+        if (existing) {
+          this.selectedTower = existing;
+          this.emitState();
+          return;
+        }
+        if (!this.buildTowerId) {
+          this.selectedTower = null;
+          this.emitState();
+          return;
+        }
+        const def = C.TOWER_DEFS.find((d) => d.id === this.buildTowerId);
+        if (!def) return;
+        if (!this.canBuildAt(c, r) || this.jade < def.cost) {
+          this.addPopup(c * C.TILE_SIZE + 30, r * C.TILE_SIZE + 20, this.jade < def.cost ? "Need Jade" : "Blocked", "#e2786c");
+          return;
+        }
+        this.jade -= def.cost;
+        const tower = {
+          def,
+          c,
+          r,
+          x: c * C.TILE_SIZE + C.TILE_SIZE / 2,
+          y: r * C.TILE_SIZE + C.TILE_SIZE / 2,
+          level: 1,
+          invested: def.cost,
+          cooldown: 0,
+          aimAngle: this.wind.angle,
+          spin: 0,
+        };
+        this.towers.push(tower);
+        this.selectedTower = tower;
+        Sound.placeTower();
+        this.spawnBurst(tower.x, tower.y, def.color, 10);
+        this.emitState();
+      });
+    }
+
+    pointerToCell(e) {
+      const rect = this.canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * C.CANVAS_WIDTH;
+      const y = ((e.clientY - rect.top) / rect.height) * C.CANVAS_HEIGHT;
+      return {
+        c: Math.floor(x / C.TILE_SIZE),
+        r: Math.floor(y / C.TILE_SIZE),
+      };
+    }
+
+    createPetals(count) {
+      return Array.from({ length: count }, () => ({
+        x: Math.random() * C.CANVAS_WIDTH,
+        y: Math.random() * C.CANVAS_HEIGHT,
+        size: 3 + Math.random() * 4,
+        rot: Math.random() * Math.PI * 2,
+        speed: 18 + Math.random() * 28,
+        drift: Math.random() * 14,
+        alpha: 0.35 + Math.random() * 0.45,
+      }));
+    }
+
+    addPopup(x, y, text, color) {
+      this.popups.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
+    }
+
+    spawnBurst(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 28 + Math.random() * 72;
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          r: 2 + Math.random() * 2.5,
+          color,
+          life: 0.45 + Math.random() * 0.25,
+          maxLife: 0.7,
+        });
+      }
+    }
+
+    renderStaticBackground() {
+      const g = this.bgCanvas.getContext("2d");
+      const ts = C.TILE_SIZE;
+
+      // Base mossy garden gradient
+      const bgGrad = g.createLinearGradient(0, 0, C.CANVAS_WIDTH, C.CANVAS_HEIGHT);
+      bgGrad.addColorStop(0, "#244734");
+      bgGrad.addColorStop(0.5, "#1f3e2e");
+      bgGrad.addColorStop(1, "#183326");
+      g.fillStyle = bgGrad;
+      g.fillRect(0, 0, C.CANVAS_WIDTH, C.CANVAS_HEIGHT);
+
+      // Subtle checkerboard moss tiles
+      for (let r = 0; r < C.GRID_ROWS; r++) {
+        for (let c = 0; c < C.GRID_COLS; c++) {
+          g.fillStyle = (c + r) % 2 === 0 ? "rgba(255,255,255,0.025)" : "rgba(0,0,0,0.04)";
+          g.fillRect(c * ts, r * ts, ts, ts);
+          // Tiny grass tuft accents
+          if (!this.pathSet.has(cellKey(c, r)) && !this.pondSet.has(cellKey(c, r))) {
+            g.strokeStyle = "rgba(124, 194, 142, 0.14)";
+            g.lineWidth = 1.2;
+            const gx = c * ts + ((c * 19 + r * 11) % 34) + 12;
+            const gy = r * ts + ((r * 23 + c * 7) % 34) + 14;
+            g.beginPath();
+            g.moveTo(gx, gy);
+            g.lineTo(gx - 3, gy - 7);
+            g.moveTo(gx, gy);
+            g.lineTo(gx + 3, gy - 6);
+            g.stroke();
+          }
+        }
+      }
+
+      // Koi ponds
+      const drawPond = (x, y, w, h) => {
+        g.save();
+        g.fillStyle = "#163b42";
+        g.strokeStyle = "#5b7d6b";
+        g.lineWidth = 5;
+        g.beginPath();
+        g.roundRect(x + 4, y + 4, w - 8, h - 8, 28);
+        g.fill();
+        g.stroke();
+
+        const pGrad = g.createRadialGradient(x + w * 0.4, y + h * 0.4, 8, x + w * 0.5, y + h * 0.5, w * 0.55);
+        pGrad.addColorStop(0, "#2f7d86");
+        pGrad.addColorStop(1, "#12323a");
+        g.fillStyle = pGrad;
+        g.beginPath();
+        g.roundRect(x + 8, y + 8, w - 16, h - 16, 24);
+        g.fill();
+
+        // Lily pads
+        g.fillStyle = "#3f8c5c";
+        g.beginPath();
+        g.arc(x + 36, y + 36, 12, 0.25, Math.PI * 1.9);
+        g.lineTo(x + 36, y + 36);
+        g.fill();
+
+        g.fillStyle = "#f29f8f";
+        g.beginPath();
+        g.arc(x + 36, y + 36, 4.5, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      };
+      drawPond(1 * ts, 7 * ts, 2 * ts, 2 * ts);
+      drawPond(13 * ts, 1 * ts, 2 * ts, 2 * ts);
+
+      // Winding stone garden path
+      g.save();
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      g.beginPath();
+      this.waypoints.forEach((wp, i) => (i === 0 ? g.moveTo(wp.x, wp.y) : g.lineTo(wp.x, wp.y)));
+      g.strokeStyle = "#3c4b3f";
+      g.lineWidth = 48;
+      g.stroke();
+      g.strokeStyle = "#8a8572";
+      g.lineWidth = 40;
+      g.stroke();
+      g.strokeStyle = "#a39d88";
+      g.lineWidth = 30;
+      g.setLineDash([12, 16]);
+      g.stroke();
+      g.setLineDash([]);
+      g.restore();
+
+      // Stepping stones along path
+      this.waypoints.forEach((wp, i) => {
+        if (i % 2 === 0) {
+          g.fillStyle = "rgba(235, 228, 206, 0.26)";
+          g.beginPath();
+          g.ellipse(wp.x + ((i % 3) - 1) * 4, wp.y, 9, 6, 0.2, 0, Math.PI * 2);
+          g.fill();
+        }
+      });
+
+      // Decorative props (bamboo, stone lanterns, blossom bushes)
+      for (const p of C.PROP_CELLS) {
+        const px = p.c * ts + ts / 2;
+        const py = p.r * ts + ts / 2;
+        if (p.kind === "bamboo") {
+          g.fillStyle = "rgba(0,0,0,0.22)";
+          g.beginPath();
+          g.ellipse(px, py + 12, 18, 9, 0, 0, Math.PI * 2);
+          g.fill();
+          [-8, 0, 9].forEach((ox, idx) => {
+            g.fillStyle = idx === 1 ? "#67b875" : "#4b965a";
+            g.beginPath();
+            g.arc(px + ox, py - 4 + (idx % 2) * 5, 11, 0, Math.PI * 2);
+            g.fill();
+          });
+        } else if (p.kind === "lantern") {
+          g.fillStyle = "rgba(0,0,0,0.28)";
+          g.beginPath();
+          g.ellipse(px, py + 12, 14, 7, 0, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = "#7c847d";
+          g.fillRect(px - 6, py - 6, 12, 18);
+          g.fillStyle = "#ffd98a";
+          g.fillRect(px - 4, py - 12, 8, 7);
+          g.fillStyle = "#5f6861";
+          g.beginPath();
+          g.moveTo(px - 13, py - 12);
+          g.lineTo(px, py - 22);
+          g.lineTo(px + 13, py - 12);
+          g.closePath();
+          g.fill();
+        } else {
+          g.fillStyle = "rgba(0,0,0,0.2)";
+          g.beginPath();
+          g.ellipse(px, py + 10, 17, 9, 0, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = "#2d6b4a";
+          g.beginPath();
+          g.arc(px, py, 16, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = "#f4b9c5";
+          [[-7, -5], [6, -6], [-2, 6], [8, 4]].forEach(([ox, oy]) => {
+            g.beginPath();
+            g.arc(px + ox, py + oy, 4.5, 0, Math.PI * 2);
+            g.fill();
+          });
+        }
+      }
+
+      // Entry gate marker (left)
+      const start = this.waypoints[0];
+      g.fillStyle = "#3f5f4e";
+      g.fillRect(start.x - 30, start.y - 26, 16, 52);
+      g.fillStyle = "#e4c678";
+      g.beginPath();
+      g.arc(start.x - 18, start.y, 4, 0, Math.PI * 2);
+      g.fill();
+
+      // Jade Shrine (end)
+      const end = this.waypoints[this.waypoints.length - 1];
+      g.fillStyle = "rgba(94, 212, 168, 0.22)";
+      g.beginPath();
+      g.arc(end.x + 2, end.y, 26, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "#2f9b78";
+      g.strokeStyle = "#e4c678";
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(end.x + 2, end.y - 20);
+      g.lineTo(end.x + 18, end.y);
+      g.lineTo(end.x + 2, end.y + 20);
+      g.lineTo(end.x - 14, end.y);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
+
+    startLoop() {
+      const tick = (ts) => {
+        if (!this.lastTs) this.lastTs = ts;
+        const rawDt = Math.min(0.05, (ts - this.lastTs) / 1000);
+        this.lastTs = ts;
+
+        this.updateVisuals(rawDt);
+        if (this.mode === "playing") {
+          this.updateGame(rawDt * this.speedMult);
+        }
+        this.render();
+        this.rafId = requestAnimationFrame(tick);
+      };
+      this.rafId = requestAnimationFrame(tick);
+    }
+
+    updateVisuals(dt) {
+      this.time += dt;
+      const wx = Math.cos(this.wind.angle) * (this.wind.speed / 12);
+      const wy = Math.sin(this.wind.angle) * (this.wind.speed / 12);
+      for (const p of this.petals) {
+        p.x += (wx * p.speed + Math.sin(this.time + p.drift) * 6) * dt;
+        p.y += (wy * p.speed + 8) * dt;
+        p.rot += dt * 1.4;
+        if (p.x > C.CANVAS_WIDTH + 12) p.x = -12;
+        if (p.x < -12) p.x = C.CANVAS_WIDTH + 12;
+        if (p.y > C.CANVAS_HEIGHT + 12) p.y = -12;
+        if (p.y < -12) p.y = C.CANVAS_HEIGHT + 12;
+      }
+      if (Math.random() < dt * 1.2) {
+        const isFirst = Math.random() < 0.5;
+        this.ripples.push({
+          x: (isFirst ? 1.9 : 13.9) * C.TILE_SIZE + (Math.random() - 0.5) * 32,
+          y: (isFirst ? 7.9 : 1.9) * C.TILE_SIZE + (Math.random() - 0.5) * 32,
+          r: 4,
+          life: 1.5,
+        });
+      }
+      for (let i = this.ripples.length - 1; i >= 0; i--) {
+        this.ripples[i].r += dt * 16;
+        this.ripples[i].life -= dt;
+        if (this.ripples[i].life <= 0) this.ripples.splice(i, 1);
+      }
+    }
+
+    updateGame(dt) {
+      // Spawn queue
+      if (this.spawnQueue.length > 0) {
+        this.spawnTimer -= dt;
+        if (this.spawnTimer <= 0) {
+          const next = this.spawnQueue.shift();
+          this.spawnEnemy(next.type);
+          this.spawnTimer = next.delay;
+        }
+      }
+
+      // Enemies
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const e = this.enemies[i];
+        e.slowTimer = Math.max(0, e.slowTimer - dt);
+        const speed = e.type.speed * (e.slowTimer > 0 ? 1 - e.slowFactor : 1);
+        const target = this.waypoints[e.wpIndex];
+        if (!target) {
+          this.enemies.splice(i, 1);
+          continue;
+        }
+        const dx = target.x - e.x;
+        const dy = target.y - e.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= speed * dt) {
+          e.x = target.x;
+          e.y = target.y;
+          e.wpIndex += 1;
+          if (e.wpIndex >= this.waypoints.length) {
+            this.enemies.splice(i, 1);
+            this.lives = Math.max(0, this.lives - 1);
+            Sound.leak();
+            this.addPopup(e.x - 10, e.y - 20, "-1 Harmony", "#e2786c");
+            this.emitState();
+            if (this.lives <= 0) {
+              this.mode = "gameover";
+              this.emitState();
+              return;
+            }
+          }
+        } else {
+          e.x += (dx / dist) * speed * dt;
+          e.y += (dy / dist) * speed * dt;
+        }
+      }
+
+      // Towers
+      for (const t of this.towers) {
+        t.spin += dt * (2.2 + this.wind.speed * 0.14);
+        t.cooldown = Math.max(0, t.cooldown - dt);
+        const stats = this.getTowerStats(t);
+        let target = null;
+        let bestProgress = -1;
+        for (const e of this.enemies) {
+          const d = Math.hypot(e.x - t.x, e.y - t.y);
+          if (d <= stats.range && e.wpIndex > bestProgress) {
+            bestProgress = e.wpIndex;
+            target = e;
+          }
+        }
+        if (target) {
+          t.aimAngle = Math.atan2(target.y - t.y, target.x - t.x);
+          if (t.cooldown <= 0) {
+            t.cooldown = 1 / stats.fireRate;
+            this.projectiles.push({
+              x: t.x,
+              y: t.y,
+              target,
+              tx: target.x,
+              ty: target.y,
+              speed: t.def.projectileSpeed,
+              damage: stats.damage,
+              splash: t.def.splash,
+              slow: t.def.slow,
+              color: t.def.color,
+              id: t.def.id,
+            });
+            Sound.shoot(t.def.id);
+          }
+        }
+      }
+
+      // Projectiles
+      for (let i = this.projectiles.length - 1; i >= 0; i--) {
+        const p = this.projectiles[i];
+        if (p.target && this.enemies.includes(p.target)) {
+          p.tx = p.target.x;
+          p.ty = p.target.y;
+        }
+        const dx = p.tx - p.x;
+        const dy = p.ty - p.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= p.speed * dt + 4) {
+          this.hitProjectile(p);
+          this.projectiles.splice(i, 1);
+        } else {
+          p.x += (dx / dist) * p.speed * dt;
+          p.y += (dy / dist) * p.speed * dt;
+        }
+      }
+
+      // Particles & Popups
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const pt = this.particles[i];
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) this.particles.splice(i, 1);
+      }
+      for (let i = this.popups.length - 1; i >= 0; i--) {
+        const pp = this.popups[i];
+        pp.y -= 28 * dt;
+        pp.life -= dt;
+        if (pp.life <= 0) this.popups.splice(i, 1);
+      }
+
+      // Check victory
+      if (this.wave === C.WAVES.length && this.spawnQueue.length === 0 && this.enemies.length === 0) {
+        this.mode = "victory";
+        Sound.victory();
+        this.emitState();
+      }
+    }
+
+    spawnEnemy(typeKey) {
+      const def = C.ENEMY_TYPES[typeKey];
+      const waveScale = 1 + (this.wave - 1) * 0.14;
+      const start = this.waypoints[0];
+      this.enemies.push({
+        type: def,
+        x: start.x,
+        y: start.y,
+        wpIndex: 1,
+        hp: Math.round(def.hp * waveScale),
+        maxHp: Math.round(def.hp * waveScale),
+        slowTimer: 0,
+        slowFactor: 0,
+      });
+    }
+
+    hitProjectile(p) {
+      const targets = p.splash > 0
+        ? this.enemies.filter((e) => Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splash)
+        : (p.target && this.enemies.includes(p.target) ? [p.target] : []);
+
+      this.spawnBurst(p.tx, p.ty, p.color, p.splash > 0 ? 10 : 5);
+      for (const e of targets) {
+        e.hp -= p.damage;
+        if (p.slow > 0) {
+          e.slowTimer = 1.6;
+          e.slowFactor = p.slow;
+        }
+        if (e.hp <= 0) {
+          const idx = this.enemies.indexOf(e);
+          if (idx >= 0) {
+            this.enemies.splice(idx, 1);
+            this.jade += e.type.reward;
+            this.addPopup(e.x, e.y - 12, `+${e.type.reward}`, "#5ed4a8");
+            this.emitState();
+          }
+        }
+      }
+    }
+
+    render() {
+      const ctx = this.ctx;
+      ctx.clearRect(0, 0, C.CANVAS_WIDTH, C.CANVAS_HEIGHT);
+      ctx.drawImage(this.bgCanvas, 0, 0);
+
+      // Pond ripples
+      for (const r of this.ripples) {
+        ctx.strokeStyle = `rgba(176, 232, 235, ${Math.max(0, r.life / 1.5) * 0.35})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Build preview
+      if (this.mode === "playing" && this.hoverCell && this.buildTowerId) {
+        const def = C.TOWER_DEFS.find((d) => d.id === this.buildTowerId);
+        const { c, r } = this.hoverCell;
+        const ok = this.canBuildAt(c, r) && this.jade >= def.cost;
+        const cx = c * C.TILE_SIZE + C.TILE_SIZE / 2;
+        const cy = r * C.TILE_SIZE + C.TILE_SIZE / 2;
+
+        ctx.save();
+        ctx.fillStyle = ok ? "rgba(94, 212, 168, 0.16)" : "rgba(226, 120, 108, 0.18)";
+        ctx.strokeStyle = ok ? "rgba(94, 212, 168, 0.65)" : "rgba(226, 120, 108, 0.7)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, def.range, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeRect(c * C.TILE_SIZE + 4, r * C.TILE_SIZE + 4, C.TILE_SIZE - 8, C.TILE_SIZE - 8);
+        ctx.restore();
+      }
+
+      // Selected tower range
+      if (this.selectedTower) {
+        const stats = this.getTowerStats(this.selectedTower);
+        ctx.save();
+        ctx.strokeStyle = stats.windAligned ? "rgba(228, 198, 120, 0.85)" : "rgba(94, 212, 168, 0.7)";
+        ctx.fillStyle = "rgba(94, 212, 168, 0.12)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(this.selectedTower.x, this.selectedTower.y, stats.range, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Towers
+      for (const t of this.towers) {
+        this.drawTower(ctx, t);
+      }
+
+      // Enemies
+      for (const e of this.enemies) {
+        this.drawEnemy(ctx, e);
+      }
+
+      // Projectiles
+      for (const p of this.projectiles) {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.splash > 0 ? 5.5 : 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Particles
+      for (const pt of this.particles) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Drifting blossom petals
+      for (const p of this.petals) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = `rgba(248, 212, 222, ${p.alpha})`;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size, p.size * 0.55, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Floating popups
+      ctx.font = "700 13px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      for (const pp of this.popups) {
+        ctx.globalAlpha = Math.max(0, pp.life / pp.maxLife);
+        ctx.fillStyle = pp.color;
+        ctx.fillText(pp.text, pp.x, pp.y);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    drawTower(ctx, t) {
+      const { x, y, def, level } = t;
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Pedestal shadow
+      ctx.fillStyle = "rgba(0,0,0,0.32)";
+      ctx.beginPath();
+      ctx.ellipse(0, 12, 18, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Carved stone base
+      ctx.fillStyle = "#263a33";
+      ctx.strokeStyle = "#8a8572";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rotating anemometer cups / blades
+      ctx.save();
+      ctx.rotate(t.spin);
+      ctx.strokeStyle = def.accent;
+      ctx.lineWidth = 2;
+      const blades = def.id === "anemometer" ? 3 : 4;
+      for (let i = 0; i < blades; i++) {
+        const a = (i * Math.PI * 2) / blades;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * 15, Math.sin(a) * 15);
+        ctx.stroke();
+        ctx.fillStyle = def.color;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 15, Math.sin(a) * 15, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Core gem
+      ctx.fillStyle = def.color;
+      ctx.strokeStyle = "#f4efe2";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Level pips
+      for (let i = 0; i < level; i++) {
+        ctx.fillStyle = "#e4c678";
+        ctx.beginPath();
+        ctx.arc(-6 + i * 6, 17, 2.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    drawEnemy(ctx, e) {
+      const { x, y, type } = e;
+      ctx.save();
+      ctx.translate(x, y);
+
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.beginPath();
+      ctx.ellipse(0, 9, type.radius, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = e.slowTimer > 0 ? "#6fb2c4" : type.color;
+      ctx.strokeStyle = type.trim;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, type.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // HP bar
+      const pct = Math.max(0, e.hp / e.maxHp);
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillRect(-14, -type.radius - 9, 28, 4);
+      ctx.fillStyle = pct > 0.5 ? "#5ed4a8" : pct > 0.25 ? "#e4c678" : "#e2786c";
+      ctx.fillRect(-14, -type.radius - 9, 28 * pct, 4);
+
+      ctx.restore();
+    }
+
+    emitState() {
+      if (this.cb.onState) {
+        this.cb.onState({
+          mode: this.mode,
+          jade: this.jade,
+          lives: this.lives,
+          wave: this.wave,
+          totalWaves: C.WAVES.length,
+          wind: this.wind,
+          speedMult: this.speedMult,
+          waveActive: this.spawnQueue.length > 0,
+          buildTowerId: this.buildTowerId,
+          selectedTower: this.selectedTower,
+          selectedStats: this.selectedTower ? this.getTowerStats(this.selectedTower) : null,
+        });
+      }
+    }
+  }
+
+  window.JadeAnemometerGame = JadeAnemometerGame;
+})();

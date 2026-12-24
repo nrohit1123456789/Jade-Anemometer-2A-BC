@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jade Anemometer</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top HUD Bar (shown during gameplay) -->
+    <header id="hud-top" class="hud-top hidden" aria-label="Game status">
+      <div class="hud-group">
+        <div class="hud-pill" title="Jade Dew">
+          <span class="hud-icon icon-jade">◈</span>
+          <span class="hud-label">Jade</span>
+          <span id="hud-jade" class="hud-value">240</span>
+        </div>
+        <div class="hud-pill" title="Garden Integrity">
+          <span class="hud-icon icon-heart">❦</span>
+          <span class="hud-label">Harmony</span>
+          <span id="hud-lives" class="hud-value">20</span>
+        </div>
+        <div class="hud-pill" title="Current Wave">
+          <span class="hud-icon icon-wave">≈</span>
+          <span class="hud-label">Wave</span>
+          <span id="hud-wave" class="hud-value">0 / 10</span>
+        </div>
+      </div>
+
+      <!-- Wind Anemometer Readout -->
+      <div class="hud-wind" title="Current Wind Direction & Speed">
+        <div class="wind-compass">
+          <div id="wind-arrow" class="wind-arrow"></div>
+        </div>
+        <div class="wind-meta">
+          <span class="hud-label">Wind</span>
+          <span id="hud-wind-text" class="hud-value">E · 12 kt</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <button id="btn-wave" class="btn btn-primary btn-sm" type="button">Send Wave</button>
+        <button id="btn-speed" class="btn btn-ghost btn-sm" type="button" title="Toggle game speed">1×</button>
+        <button id="btn-sound" class="btn btn-ghost btn-sm" type="button" title="Toggle sound">Sound On</button>
+        <button id="btn-pause" class="btn btn-ghost btn-sm" type="button" title="Pause game (P)">Pause</button>
+      </div>
+    </header>
+
+    <!-- Main Stage -->
+    <main class="stage-wrap">
+      <div class="canvas-frame">
+        <canvas id="game-canvas" width="960" height="600"></canvas>
+
+        <!-- Main Menu Overlay -->
+        <section id="menu-overlay" class="overlay menu-overlay" aria-label="Main menu">
+          <div class="menu-card">
+            <div class="menu-emblem" aria-hidden="true">
+              <div class="emblem-ring"></div>
+              <div class="emblem-vane"></div>
+            </div>
+            <p class="menu-eyebrow">Garden Defense</p>
+            <h1 class="menu-title">Jade Anemometer</h1>
+            <p class="menu-subtitle">
+              Harness shifting courtyard winds with carved jade towers to protect the sacred shrine.
+            </p>
+            <div class="menu-actions">
+              <button id="btn-play" class="btn btn-primary btn-lg" type="button">Play Game</button>
+              <button id="btn-howto" class="btn btn-secondary btn-lg" type="button">How to Play</button>
+            </div>
+            <div class="menu-footer">
+              <span>HTML5 Canvas</span>
+              <span>·</span>
+              <span>Vanilla JS</span>
+              <span>·</span>
+              <button id="btn-menu-sound" class="link-btn" type="button">Sound: On</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- How to Play Modal -->
+        <section id="howto-overlay" class="overlay hidden" aria-label="How to play">
+          <div class="modal-card">
+            <h2>How to Play</h2>
+            <ul class="howto-list">
+              <li><strong>Place Towers:</strong> Select a jade tower from the bottom bar (or press <code>1</code>–<code>4</code>), then click any mossy garden tile.</li>
+              <li><strong>Follow the Wind:</strong> The garden breeze shifts between waves. Towers aligned with the wind gain bonus attack speed and range.</li>
+              <li><strong>Defend the Shrine:</strong> Stop blight creatures walking the stone path before they reach the carved Jade Shrine.</li>
+              <li><strong>Upgrade &amp; Sell:</strong> Click an existing tower to inspect, upgrade, or reclaim Jade.</li>
+              <li><strong>Shortcuts:</strong> <code>Space</code> sends the next wave, <code>P</code> pauses, <code>Esc</code> cancels selection.</li>
+            </ul>
+            <button id="btn-howto-close" class="btn btn-primary" type="button">Got It</button>
+          </div>
+        </section>
+
+        <!-- Pause Overlay -->
+        <section id="pause-overlay" class="overlay hidden" aria-label="Paused">
+          <div class="modal-card modal-compact">
+            <h2>Paused</h2>
+            <p>The courtyard breeze stands still.</p>
+            <div class="modal-actions">
+              <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+              <button id="btn-restart-pause" class="btn btn-secondary" type="button">Restart</button>
+              <button id="btn-menu-pause" class="btn btn-ghost" type="button">Main Menu</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Game Over / Victory Overlay -->
+        <section id="end-overlay" class="overlay hidden" aria-label="Game result">
+          <div class="modal-card modal-compact">
+            <p id="end-eyebrow" class="menu-eyebrow">Courtyard Restored</p>
+            <h2 id="end-title">Victory</h2>
+            <p id="end-summary">You defended the Jade Shrine through all 10 waves.</p>
+            <div class="modal-actions">
+              <button id="btn-play-again" class="btn btn-primary" type="button">Play Again</button>
+              <button id="btn-menu-end" class="btn btn-secondary" type="button">Main Menu</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tower Inspector (floating bottom-right over canvas) -->
+        <aside id="tower-inspector" class="tower-inspector hidden" aria-label="Selected tower">
+          <div class="inspector-head">
+            <h3 id="insp-name">Wind Vane</h3>
+            <span id="insp-level" class="inspector-lvl">Lv 1</span>
+          </div>
+          <p id="insp-stats" class="inspector-stats">DMG 18 · RNG 135 · SPD 1.2/s</p>
+          <div class="inspector-actions">
+            <button id="btn-upgrade" class="btn btn-primary btn-sm" type="button">Upgrade (60)</button>
+            <button id="btn-sell" class="btn btn-ghost btn-sm" type="button">Sell (+42)</button>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- Bottom Tower Bar (shown during gameplay) -->
+    <footer id="hud-bottom" class="hud-bottom hidden" aria-label="Tower selection">
+      <div id="tower-bar" class="tower-bar"></div>
+    </footer>
+  </div>
+
+  <script src="js/constants.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
