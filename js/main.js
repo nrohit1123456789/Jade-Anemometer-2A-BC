@@ -21,6 +21,8 @@
     hudWave: document.getElementById("hud-wave"),
     hudWindText: document.getElementById("hud-wind-text"),
     windArrow: document.getElementById("wind-arrow"),
+    rotorSlider: document.getElementById("rotor-angle-slider"),
+    hudRotorAngle: document.getElementById("hud-rotor-angle"),
     btnWave: document.getElementById("btn-wave"),
     btnSpeed: document.getElementById("btn-speed"),
     btnSound: document.getElementById("btn-sound"),
@@ -84,6 +86,10 @@
       el.hudWave.textContent = `${s.wave} / ${s.totalWaves}`;
       el.hudWindText.textContent = `${s.wind.label} · ${s.wind.speed} kt`;
       el.windArrow.style.transform = `translate(-50%, -50%) rotate(${(s.wind.angle * 180) / Math.PI}deg)`;
+      if (el.hudRotorAngle) el.hudRotorAngle.textContent = `${s.rotorAngleDeg}°`;
+      if (el.rotorSlider && document.activeElement !== el.rotorSlider) {
+        el.rotorSlider.value = s.rotorAngleDeg;
+      }
       el.btnSpeed.textContent = `${s.speedMult}×`;
       el.btnWave.disabled = s.waveActive || s.wave >= s.totalWaves;
       el.btnWave.textContent = s.wave >= s.totalWaves ? "Final Wave" : s.waveActive ? "Wave Active" : `Send Wave ${s.wave + 1}`;
@@ -127,6 +133,9 @@
   document.getElementById("btn-menu-end").addEventListener("click", () => game.goToMenu());
   document.getElementById("btn-upgrade").addEventListener("click", () => game.upgradeSelected());
   document.getElementById("btn-sell").addEventListener("click", () => game.sellSelected());
+  if (el.rotorSlider) {
+    el.rotorSlider.addEventListener("input", (e) => game.setRotorAngle(e.target.value));
+  }
 
   const onToggleSound = () => {
     Sound.toggle();

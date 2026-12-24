@@ -151,6 +151,29 @@ body {
   line-height: 1.1;
 }
 
+.hud-rotor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  background: rgba(11, 25, 21, 0.72);
+  border: 1px solid var(--border-jade);
+  border-radius: 999px;
+}
+
+.rotor-slider {
+  width: 88px;
+  accent-color: var(--jade-bright);
+  cursor: pointer;
+}
+
+.rotor-readout {
+  min-width: 30px;
+  text-align: right;
+  font-size: 13px;
+  color: var(--gold);
+}
+
 /* Stage / Canvas */
 .stage-wrap {
   flex: 1;

@@ -44,6 +44,11 @@
       this.buildTowerId = C.TOWER_DEFS[0].id;
       this.selectedTower = null;
 
+      // Realistic centerpiece jade anemometer rotor state (0° - 90°)
+      this.rotorTargetAngleDeg = 45;
+      this.rotorAngleDeg = 45;
+      this.rotorSpin = 0;
+
       this.resetState();
       this.bindEvents();
       this.startLoop();
@@ -98,6 +103,12 @@
     clearSelection() {
       this.buildTowerId = null;
       this.selectedTower = null;
+      this.emitState();
+    }
+
+    setRotorAngle(deg) {
+      const clamped = Math.max(0, Math.min(90, Number(deg) || 0));
+      this.rotorTargetAngleDeg = clamped;
       this.emitState();
     }
 
@@ -431,6 +442,11 @@
 
     updateVisuals(dt) {
       this.time += dt;
+      // Smoothly interpolate rotor angle toward target (0° - 90°)
+      this.rotorAngleDeg += (this.rotorTargetAngleDeg - this.rotorAngleDeg) * Math.min(1, dt * 8);
+      const efficiency = 0.55 + Math.sin((this.rotorAngleDeg * Math.PI) / 180) * 0.75;
+      this.rotorSpin += dt * (2.4 + this.wind.speed * 0.22 * efficiency);
+
       const wx = Math.cos(this.wind.angle) * (this.wind.speed / 12);
       const wy = Math.sin(this.wind.angle) * (this.wind.speed / 12);
       for (const p of this.petals) {
@@ -674,6 +690,9 @@
         this.drawTower(ctx, t);
       }
 
+      // Centerpiece realistic jade anemometer rotor
+      this.drawJadeAnemometerRotor(ctx, 570, 232);
+
       // Enemies
       for (const e of this.enemies) {
         this.drawEnemy(ctx, e);
@@ -788,6 +807,128 @@
       ctx.restore();
     }
 
+    drawJadeAnemometerRotor(ctx, x, y) {
+      const angleRad = (-this.rotorAngleDeg * Math.PI) / 180;
+      ctx.save();
+      ctx.translate(x, y);
+
+      // Soft ground shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.34)";
+      ctx.beginPath();
+      ctx.ellipse(0, 18, 30, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tiered carved stone plinth
+      ctx.fillStyle = "#2b3e36";
+      ctx.strokeStyle = "#8a8572";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 27, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Engraved brass 0°–90° protractor arc
+      ctx.strokeStyle = "rgba(228, 198, 120, 0.45)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, -Math.PI / 2, 0);
+      ctx.stroke();
+
+      // Active angle sweep arc
+      ctx.strokeStyle = "#e4c678";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, angleRad, 0);
+      ctx.stroke();
+
+      // Angle indicator needle (0° = East, 90° = North)
+      ctx.save();
+      ctx.rotate(angleRad);
+      ctx.strokeStyle = "#e4c678";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(36, 0);
+      ctx.stroke();
+      ctx.fillStyle = "#e4c678";
+      ctx.beginPath();
+      ctx.moveTo(39, 0);
+      ctx.lineTo(32, -4);
+      ctx.lineTo(32, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Spinning 3-cup jade & brass anemometer rotor
+      ctx.save();
+      ctx.rotate(this.rotorSpin);
+      for (let i = 0; i < 3; i++) {
+        const a = (i * Math.PI * 2) / 3;
+        ctx.save();
+        ctx.rotate(a);
+
+        // Brass spoke arm
+        ctx.strokeStyle = "#c9ab62";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(22, 0);
+        ctx.stroke();
+
+        // Realistic hemispherical jade cup with shading
+        const cupGrad = ctx.createRadialGradient(20, -2, 1, 22, 0, 8);
+        cupGrad.addColorStop(0, "#b8f7dc");
+        cupGrad.addColorStop(0.55, "#3ea882");
+        cupGrad.addColorStop(1, "#124233");
+        ctx.fillStyle = cupGrad;
+        ctx.strokeStyle = "#e4c678";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(22, 0, 7.2, -Math.PI * 0.65, Math.PI * 0.65, false);
+        ctx.quadraticCurveTo(18, 0, 22 + Math.cos(-Math.PI * 0.65) * 7.2, Math.sin(-Math.PI * 0.65) * 7.2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Specular highlight
+        ctx.fillStyle = "rgba(255,255,255,0.45)";
+        ctx.beginPath();
+        ctx.arc(23.5, -2.5, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Central carved jade hub jewel
+      const hubGrad = ctx.createRadialGradient(-2, -2, 1, 0, 0, 10);
+      hubGrad.addColorStop(0, "#d9fff0");
+      hubGrad.addColorStop(0.5, "#46be93");
+      hubGrad.addColorStop(1, "#144939");
+      ctx.fillStyle = hubGrad;
+      ctx.strokeStyle = "#e4c678";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Crisp live angle readout pill on canvas
+      ctx.fillStyle = "rgba(11, 25, 21, 0.85)";
+      ctx.strokeStyle = "rgba(228, 198, 120, 0.65)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(-22, 32, 44, 18, 9);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#e4c678";
+      ctx.font = "700 11px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`${Math.round(this.rotorAngleDeg)}°`, 0, 41);
+
+      ctx.restore();
+    }
+
     drawEnemy(ctx, e) {
       const { x, y, type } = e;
       ctx.save();
@@ -825,6 +966,7 @@
           wave: this.wave,
           totalWaves: C.WAVES.length,
           wind: this.wind,
+          rotorAngleDeg: Math.round(this.rotorTargetAngleDeg),
           speedMult: this.speedMult,
           waveActive: this.spawnQueue.length > 0,
           buildTowerId: this.buildTowerId,
