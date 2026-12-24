@@ -48,6 +48,8 @@
       this.rotorTargetAngleDeg = 45;
       this.rotorAngleDeg = 45;
       this.rotorSpin = 0;
+      this.draggingTower = null;
+      this.dragMoved = false;
 
       this.resetState();
       this.bindEvents();
@@ -112,6 +114,30 @@
       this.emitState();
     }
 
+    adjustRotorAngle(deltaDeg) {
+      this.setRotorAngle(this.rotorTargetAngleDeg + deltaDeg);
+    }
+
+    cycleTower(dir) {
+      if (this.towers.length === 0) return;
+      const idx = this.selectedTower ? this.towers.indexOf(this.selectedTower) : -1;
+      const next = (idx + dir + this.towers.length) % this.towers.length;
+      this.selectedTower = this.towers[next];
+      this.emitState();
+    }
+
+    confirmAction() {
+      if (!this.state.is(GameState.PLAYING)) return;
+      if (this.selectedTower) {
+        const stats = this.getTowerStats(this.selectedTower);
+        if (this.selectedTower.level < this.selectedTower.maxLevel && this.jade >= stats.upgradeCost) {
+          this.upgradeSelected();
+          return;
+        }
+      }
+      this.sendNextWave();
+    }
+
     sendNextWave() {
       if (!this.state.is(GameState.PLAYING)) return;
       if (this.spawnQueue.length > 0) return;
@@ -170,12 +196,44 @@
     }
 
     bindEvents() {
+      this.canvas.addEventListener("mousedown", (e) => {
+        if (!this.state.is(GameState.PLAYING)) return;
+        const { c, r } = this.pointerToCell(e);
+        const existing = this.towers.find((t) => t.c === c && t.r === r);
+        if (existing) {
+          this.selectedTower = existing;
+          this.draggingTower = existing;
+          this.dragMoved = false;
+          this.emitState();
+        }
+      });
       this.canvas.addEventListener("mousemove", (e) => {
         const { c, r } = this.pointerToCell(e);
         this.hoverCell = { c, r };
+        if (this.draggingTower && (c !== this.draggingTower.c || r !== this.draggingTower.r)) {
+          this.dragMoved = true;
+        }
+      });
+      this.canvas.addEventListener("mouseup", (e) => {
+        if (!this.draggingTower) return;
+        const t = this.draggingTower;
+        const { c, r } = this.pointerToCell(e);
+        if (this.dragMoved && this.canBuildAt(c, r)) {
+          t.c = c;
+          t.r = r;
+          t.x = c * C.TILE_SIZE + C.TILE_SIZE / 2;
+          t.y = r * C.TILE_SIZE + C.TILE_SIZE / 2;
+          Sound.placeTower();
+          this.spawnBurst(t.x, t.y, t.def.color, 8);
+        }
+        this.draggingTower = null;
+        this.dragMoved = false;
+        this.emitState();
       });
       this.canvas.addEventListener("mouseleave", () => {
         this.hoverCell = null;
+        this.draggingTower = null;
+        this.dragMoved = false;
       });
       this.canvas.addEventListener("click", (e) => {
         if (!this.state.is(GameState.PLAYING)) return;

@@ -42,7 +42,9 @@
       <!-- Rotor Angle Control (0° - 90°) -->
       <div class="hud-rotor" title="Adjust Jade Anemometer Rotor Angle (0° to 90°)">
         <span class="hud-label">Rotor</span>
+        <button id="btn-rotor-dec" class="rotor-step-btn" type="button" title="Decrease angle (A / Left)" aria-label="Decrease rotor angle">−</button>
         <input id="rotor-angle-slider" class="rotor-slider" type="range" min="0" max="90" step="1" value="45" aria-label="Rotor angle in degrees" />
+        <button id="btn-rotor-inc" class="rotor-step-btn" type="button" title="Increase angle (D / Right)" aria-label="Increase rotor angle">+</button>
         <span id="hud-rotor-angle" class="hud-value rotor-readout">45°</span>
       </div>
 

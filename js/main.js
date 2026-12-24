@@ -133,6 +133,10 @@
   document.getElementById("btn-menu-end").addEventListener("click", () => game.goToMenu());
   document.getElementById("btn-upgrade").addEventListener("click", () => game.upgradeSelected());
   document.getElementById("btn-sell").addEventListener("click", () => game.sellSelected());
+  const btnRotorDec = document.getElementById("btn-rotor-dec");
+  const btnRotorInc = document.getElementById("btn-rotor-inc");
+  if (btnRotorDec) btnRotorDec.addEventListener("click", () => game.adjustRotorAngle(-5));
+  if (btnRotorInc) btnRotorInc.addEventListener("click", () => game.adjustRotorAngle(5));
   if (el.rotorSlider) {
     el.rotorSlider.addEventListener("input", (e) => game.setRotorAngle(e.target.value));
   }
@@ -146,14 +150,34 @@
 
   // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
+    const key = e.key.toLowerCase();
+    if (key === "m") {
+      Sound.toggle();
+      updateSoundLabels();
+      return;
+    }
     if (!game.state.is(GameState.PLAYING) && !game.state.is(GameState.PAUSED)) return;
-    if (e.key === "p" || e.key === "P") {
+    if (key === "p") {
       game.togglePause();
+    } else if (key === "r") {
+      game.startGame();
+    } else if (key === "a" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      game.adjustRotorAngle(-5);
+    } else if (key === "d" || e.key === "ArrowRight") {
+      e.preventDefault();
+      game.adjustRotorAngle(5);
+    } else if (key === "w" || e.key === "ArrowUp") {
+      e.preventDefault();
+      game.cycleTower(-1);
+    } else if (key === "s" || e.key === "ArrowDown") {
+      e.preventDefault();
+      game.cycleTower(1);
     } else if (e.key === "Escape") {
       game.clearSelection();
     } else if (e.key === " ") {
       e.preventDefault();
-      game.sendNextWave();
+      game.confirmAction();
     } else if (["1", "2", "3", "4"].includes(e.key)) {
       const def = C.TOWER_DEFS[Number(e.key) - 1];
       if (def) game.selectBuildTower(def.id);
