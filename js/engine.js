@@ -564,9 +564,9 @@
 
     updateVisuals(dt) {
       this.time += dt;
-      // Rotate courtyard spotlight on Levels 2, 4 and 5
+      // Rotate courtyard spotlight gently on Levels 2, 4 and 5
       if ((this.currentLevelIndex === 1 || this.currentLevelIndex >= 3) && this.state.is(GameState.PLAYING)) {
-        const spotSpeed = this.currentLevelIndex === 4 ? 0.76 : this.currentLevelIndex === 3 ? 0.64 : 0.52;
+        const spotSpeed = this.currentLevelIndex === 4 ? 0.6 : this.currentLevelIndex === 3 ? 0.52 : 0.42;
         this.spotlightAngle = (this.spotlightAngle + dt * spotSpeed) % (Math.PI * 2);
       }
       // Smoothly interpolate rotor angle toward target (0° - 90°)
@@ -718,24 +718,24 @@
         if (pp.life <= 0) this.popups.splice(i, 1);
       }
 
-      // Counterweight stability update (scales gradually across Levels 3–5 while staying fair)
+      // Counterweight stability update (smooth easy-to-medium progression)
       const lvlIdx = this.currentLevelIndex;
       const tightZone = lvlIdx >= 2;
       const extremeAngle = tightZone
         ? (this.rotorAngleDeg < 15 || this.rotorAngleDeg > 75)
         : (this.rotorAngleDeg < 12 || this.rotorAngleDeg > 78);
-      const drainRate = lvlIdx === 4 ? 8.6 : lvlIdx === 3 ? 7.8 : lvlIdx === 2 ? 7.0 : 5.2;
+      const drainRate = lvlIdx === 4 ? 6.4 : lvlIdx === 3 ? 5.6 : lvlIdx === 2 ? 4.8 : 3.8;
       const anyAligned = this.towers.some((t) => t.windAligned);
       if (this.spawnQueue.length > 0 || this.enemies.length > 0) {
         if (extremeAngle) {
           this.stability = Math.max(0, this.stability - dt * drainRate);
         } else if (anyAligned) {
-          this.stability = Math.min(100, this.stability + dt * 4.5);
+          this.stability = Math.min(100, this.stability + dt * 5.0);
         } else {
-          this.stability = Math.min(100, this.stability + dt * 2.2);
+          this.stability = Math.min(100, this.stability + dt * 2.8);
         }
       } else {
-        this.stability = Math.min(100, this.stability + dt * 6);
+        this.stability = Math.min(100, this.stability + dt * 7.0);
       }
 
       const nextCrack = this.stability <= 25 ? 3 : this.stability <= 50 ? 2 : this.stability <= 75 ? 1 : 0;
@@ -927,11 +927,11 @@
       const h = C.CANVAS_HEIGHT;
       const sx = w * 0.5 + Math.cos(this.spotlightAngle) * 230;
       const sy = h * 0.5 + Math.sin(this.spotlightAngle) * 145;
-      const r = 175;
+      const r = 195;
 
       mctx.globalCompositeOperation = "source-over";
       mctx.clearRect(0, 0, w, h);
-      mctx.fillStyle = "rgba(6, 16, 13, 0.56)";
+      mctx.fillStyle = "rgba(6, 16, 13, 0.48)";
       mctx.fillRect(0, 0, w, h);
 
       // Cut out bright spotlight circle smoothly
