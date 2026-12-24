@@ -578,7 +578,9 @@
         const rawDt = Math.min(0.05, (ts - this.lastTs) / 1000);
         this.lastTs = ts;
 
-        this.updateVisuals(rawDt);
+        if (!this.state.is(GameState.PAUSED)) {
+          this.updateVisuals(rawDt);
+        }
         if (this.state.is(GameState.PLAYING)) {
           this.updateGame(rawDt * this.speedMult);
         }

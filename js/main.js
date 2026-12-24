@@ -38,6 +38,7 @@
     btnSpeed: document.getElementById("btn-speed"),
     btnSound: document.getElementById("btn-sound"),
     btnMenuSound: document.getElementById("btn-menu-sound"),
+    btnSoundPause: document.getElementById("btn-sound-pause"),
     btnPause: document.getElementById("btn-pause"),
     towerBar: document.getElementById("tower-bar"),
     inspector: document.getElementById("tower-inspector"),
@@ -101,6 +102,7 @@
   function updateSoundLabels() {
     el.btnSound.textContent = Sound.enabled ? "Sound On" : "Sound Off";
     el.btnMenuSound.textContent = Sound.enabled ? "Sound: On" : "Sound: Off";
+    if (el.btnSoundPause) el.btnSoundPause.textContent = Sound.enabled ? "Sound: On" : "Sound: Off";
   }
 
   const game = new window.JadeAnemometerGame(canvas, {
@@ -227,6 +229,7 @@
   };
   el.btnSound.addEventListener("click", onToggleSound);
   el.btnMenuSound.addEventListener("click", onToggleSound);
+  if (el.btnSoundPause) el.btnSoundPause.addEventListener("click", onToggleSound);
 
   // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
