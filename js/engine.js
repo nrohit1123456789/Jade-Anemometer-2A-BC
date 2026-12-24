@@ -553,6 +553,20 @@
       g.arc(start.x - 18, start.y, 4, 0, Math.PI * 2);
       g.fill();
 
+      // Subtle courtyard vignette for depth and focus across all levels
+      const vig = g.createRadialGradient(
+        C.CANVAS_WIDTH * 0.5,
+        C.CANVAS_HEIGHT * 0.5,
+        C.CANVAS_WIDTH * 0.28,
+        C.CANVAS_WIDTH * 0.5,
+        C.CANVAS_HEIGHT * 0.5,
+        C.CANVAS_WIDTH * 0.68
+      );
+      vig.addColorStop(0, "rgba(0,0,0,0)");
+      vig.addColorStop(1, "rgba(5, 14, 11, 0.42)");
+      g.fillStyle = vig;
+      g.fillRect(0, 0, C.CANVAS_WIDTH, C.CANVAS_HEIGHT);
+
       // Jade Shrine (end)
       const end = this.waypoints[this.waypoints.length - 1];
       g.fillStyle = "rgba(94, 212, 168, 0.22)";
