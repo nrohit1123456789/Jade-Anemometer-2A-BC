@@ -180,6 +180,13 @@
   buildTowerBar(game);
   updateSoundLabels();
 
+  // Global subtle button click sound (starts Web Audio only after user interaction)
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("button")) {
+      Sound.click();
+    }
+  });
+
   // Button bindings
   document.getElementById("btn-play").addEventListener("click", () => game.startGame());
   document.getElementById("btn-levels").addEventListener("click", () => {

@@ -197,6 +197,9 @@
 
     setRotorAngle(deg) {
       const clamped = Math.max(0, Math.min(90, Number(deg) || 0));
+      if (Math.round(clamped) !== Math.round(this.rotorTargetAngleDeg)) {
+        Sound.rotorStep();
+      }
       this.rotorTargetAngleDeg = clamped;
       this.emitState();
     }
@@ -667,6 +670,7 @@
             this.addPopup(e.x - 10, e.y - 20, "-1 Harmony", "#e2786c");
             this.emitState();
             if (this.lives <= 0) {
+              Sound.gameOver();
               this.state.transition(GameState.GAME_OVER, "shrine_overrun");
               return;
             }
@@ -679,7 +683,11 @@
 
       // Towers
       for (const t of this.towers) {
+        const wasAligned = t.windAligned;
         t.updateWindAndGauge(this.wind, dt, this.rotorAngleDeg);
+        if (!wasAligned && t.windAligned) {
+          Sound.gaugeMatch();
+        }
         t.cooldown = Math.max(0, t.cooldown - dt);
         if (this.towers[0] === t && t.windAligned) this.tutorialMatchedT1 = true;
         if (this.towers[1] === t && t.windAligned) this.tutorialMatchedT2 = true;
@@ -781,8 +789,10 @@
       if (nextCrack > this.crackLevel) {
         this.crackLevel = nextCrack;
         if (nextCrack === 2) {
+          Sound.counterweightWarn();
           this.addPopup(638, 198, "Counterweight Cracking!", "#e4c678");
         } else if (nextCrack === 3) {
+          Sound.counterweightWarn();
           this.addPopup(638, 198, "Critical Stability!", "#e2786c");
         }
         this.emitState();
@@ -792,6 +802,7 @@
       }
 
       if (this.stability <= 0) {
+        Sound.gameOver();
         this.state.transition(GameState.GAME_OVER, "counterweight_collapsed");
         return;
       }

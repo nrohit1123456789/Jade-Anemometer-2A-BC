@@ -5,6 +5,8 @@
     constructor() {
       this.enabled = true;
       this.ctx = null;
+      this.ambienceGain = null;
+      this.ambienceStarted = false;
     }
 
     ensureContext() {
@@ -17,12 +19,69 @@
       if (this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
       }
+      if (!this.ambienceStarted) {
+        this.startAmbience();
+      }
       return this.ctx;
+    }
+
+    startAmbience() {
+      if (!this.ctx || this.ambienceStarted) return;
+      const sampleRate = this.ctx.sampleRate;
+      const length = sampleRate * 2;
+      const buffer = this.ctx.createBuffer(1, length, sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = 340;
+      filter.Q.value = 0.7;
+
+      const gain = this.ctx.createGain();
+      gain.gain.value = this.enabled ? 0.012 : 0;
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+      noise.start();
+      this.ambienceGain = gain;
+      this.ambienceStarted = true;
     }
 
     toggle() {
       this.enabled = !this.enabled;
+      if (this.ambienceGain && this.ctx) {
+        this.ambienceGain.gain.setTargetAtTime(this.enabled ? 0.012 : 0, this.ctx.currentTime, 0.08);
+      }
       return this.enabled;
+    }
+
+    click() {
+      this.playTone(540, 0.045, "triangle", 0.035, 420);
+    }
+
+    rotorStep() {
+      this.playTone(320, 0.04, "sine", 0.02, 390);
+    }
+
+    gaugeMatch() {
+      this.playTone(660, 0.14, "sine", 0.05, 880);
+      setTimeout(() => this.playTone(880, 0.18, "triangle", 0.04, 990), 65);
+    }
+
+    counterweightWarn() {
+      this.playTone(210, 0.18, "sawtooth", 0.04, 150);
+    }
+
+    gameOver() {
+      [293.66, 261.63, 220, 174.61].forEach((f, i) => {
+        setTimeout(() => this.playTone(f, 0.28, "triangle", 0.055), i * 115);
+      });
     }
 
     playTone(freq, duration = 0.14, type = "sine", volume = 0.06, slideTo = null) {
