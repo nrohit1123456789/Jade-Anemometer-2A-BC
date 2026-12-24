@@ -38,6 +38,13 @@
       this.spotlightAngle = 0;
 
       this.petals = this.createPetals(28);
+      this.windStreaks = Array.from({ length: 14 }, () => ({
+        x: Math.random() * C.CANVAS_WIDTH,
+        y: Math.random() * C.CANVAS_HEIGHT,
+        len: 28 + Math.random() * 42,
+        speed: 85 + Math.random() * 65,
+        alpha: 0.08 + Math.random() * 0.14,
+      }));
       this.ripples = [];
       this.time = 0;
       this.lastTs = 0;
@@ -601,6 +608,14 @@
         if (p.y > C.CANVAS_HEIGHT + 12) p.y = -12;
         if (p.y < -12) p.y = C.CANVAS_HEIGHT + 12;
       }
+      for (const s of this.windStreaks) {
+        s.x += wx * s.speed * dt;
+        s.y += wy * s.speed * dt;
+        if (s.x > C.CANVAS_WIDTH + 60) s.x = -60;
+        if (s.x < -60) s.x = C.CANVAS_WIDTH + 60;
+        if (s.y > C.CANVAS_HEIGHT + 60) s.y = -60;
+        if (s.y < -60) s.y = C.CANVAS_HEIGHT + 60;
+      }
       if (Math.random() < dt * 1.2) {
         const isFirst = Math.random() < 0.5;
         this.ripples.push({
@@ -882,9 +897,10 @@
         ctx.restore();
       }
 
-      // Selected tower range
+      // Selected tower range with subtle pulse animation
       if (this.selectedTower) {
         const stats = this.getTowerStats(this.selectedTower);
+        const pulse = Math.sin(this.time * 4) * 3;
         ctx.save();
         ctx.strokeStyle = stats.windAligned ? "rgba(228, 198, 120, 0.85)" : "rgba(94, 212, 168, 0.7)";
         ctx.fillStyle = "rgba(94, 212, 168, 0.12)";
@@ -892,6 +908,12 @@
         ctx.beginPath();
         ctx.arc(this.selectedTower.x, this.selectedTower.y, stats.range, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(228, 198, 120, 0.6)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(this.selectedTower.x, this.selectedTower.y, 26 + pulse, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
@@ -927,6 +949,21 @@
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+
+      // Lightweight animated wind streaks
+      const wdx = Math.cos(this.wind.angle);
+      const wdy = Math.sin(this.wind.angle);
+      ctx.save();
+      ctx.lineWidth = 1.5;
+      ctx.lineCap = "round";
+      for (const s of this.windStreaks) {
+        ctx.strokeStyle = `rgba(218, 245, 232, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x - wdx * s.len, s.y - wdy * s.len);
+        ctx.stroke();
+      }
+      ctx.restore();
 
       // Drifting blossom petals
       for (const p of this.petals) {
