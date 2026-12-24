@@ -115,7 +115,7 @@
         return t;
       });
       this.selectedTower = this.towers[0] || null;
-      this.tutorialDismissed = this.currentLevelIndex > 1;
+      this.tutorialDismissed = this.currentLevelIndex > 2;
       this.tutorialMatchedT1 = false;
       this.tutorialSelectedT2 = false;
       this.tutorialMatchedT2 = false;
@@ -717,12 +717,15 @@
         if (pp.life <= 0) this.popups.splice(i, 1);
       }
 
-      // Counterweight stability update (gentle, fair drain at extreme angles; steady recovery in safe zone)
-      const extremeAngle = this.rotorAngleDeg < 12 || this.rotorAngleDeg > 78;
+      // Counterweight stability update (Level 3 intensifies the challenge slightly while staying fair)
+      const isL3 = this.currentLevelIndex === 2;
+      const extremeAngle = isL3
+        ? (this.rotorAngleDeg < 15 || this.rotorAngleDeg > 75)
+        : (this.rotorAngleDeg < 12 || this.rotorAngleDeg > 78);
       const anyAligned = this.towers.some((t) => t.windAligned);
       if (this.spawnQueue.length > 0 || this.enemies.length > 0) {
         if (extremeAngle) {
-          this.stability = Math.max(0, this.stability - dt * 5.2);
+          this.stability = Math.max(0, this.stability - dt * (isL3 ? 7.0 : 5.2));
         } else if (anyAligned) {
           this.stability = Math.min(100, this.stability + dt * 4.5);
         } else {
@@ -1258,6 +1261,12 @@
         return {
           step: "Level 2 · Spotlight",
           html: `A rotating spotlight sweeps <strong>Koi Terrace</strong>. You can still select all 3 towers anytime with click or <code>W</code>/<code>S</code>.`,
+        };
+      }
+      if (this.currentLevelIndex === 2) {
+        return {
+          step: "Level 3 · Counterweight",
+          html: `Balance all 4 towers while keeping the rotor between <code>15°</code>–<code>75°</code> so the counterweight stays intact.`,
         };
       }
       if (this.currentLevelIndex !== 0) return null;

@@ -161,13 +161,15 @@
     {
       id: 3,
       name: "Jade Sanctum",
-      description: "Full 10-wave defense · Master the courtyard winds",
+      description: "4 starter towers · Counterweight challenge & full defense",
       waves: 10,
-      jade: 200,
+      jade: 210,
       lives: 16,
       starters: [
+        { defIndex: 0, c: 2, r: 3, target: 34 },
         { defIndex: 1, c: 4, r: 5, target: 48 },
-        { defIndex: 3, c: 8, r: 4, target: 64 },
+        { defIndex: 2, c: 8, r: 4, target: 56 },
+        { defIndex: 3, c: 12, r: 6, target: 68 },
       ],
     },
   ];
