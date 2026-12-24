@@ -3,6 +3,7 @@
 
   const C = window.JADE_CONFIG;
   const Sound = window.JadeSound;
+  const GameState = window.GameState;
   const canvas = document.getElementById("game-canvas");
 
   const el = {
@@ -61,18 +62,18 @@
 
   const game = new window.JadeAnemometerGame(canvas, {
     onState(s) {
-      const inGame = s.mode === "playing" || s.mode === "paused";
+      const inGame = s.mode === GameState.PLAYING || s.mode === GameState.PAUSED;
       el.hudTop.classList.toggle("hidden", !inGame);
       el.hudBottom.classList.toggle("hidden", !inGame);
-      el.menuOverlay.classList.toggle("hidden", s.mode !== "menu");
-      el.pauseOverlay.classList.toggle("hidden", s.mode !== "paused");
-      el.endOverlay.classList.toggle("hidden", s.mode !== "gameover" && s.mode !== "victory");
+      el.menuOverlay.classList.toggle("hidden", s.mode !== GameState.MENU);
+      el.pauseOverlay.classList.toggle("hidden", s.mode !== GameState.PAUSED);
+      el.endOverlay.classList.toggle("hidden", s.mode !== GameState.GAME_OVER && s.mode !== GameState.WIN);
 
-      if (s.mode === "victory") {
+      if (s.mode === GameState.WIN) {
         el.endEyebrow.textContent = "Courtyard Restored";
         el.endTitle.textContent = "Victory";
         el.endSummary.textContent = `You defended the Jade Shrine through all ${s.totalWaves} waves with ${s.lives} Harmony remaining.`;
-      } else if (s.mode === "gameover") {
+      } else if (s.mode === GameState.GAME_OVER) {
         el.endEyebrow.textContent = "Shrine Overrun";
         el.endTitle.textContent = "Defeat";
         el.endSummary.textContent = `The blight reached the shrine on Wave ${s.wave}. Adjust your towers and try again.`;
@@ -99,9 +100,9 @@
         el.inspector.classList.remove("hidden");
         el.inspName.textContent = t.def.name;
         el.inspLevel.textContent = `Lv ${t.level}${st.windAligned ? " · Wind+" : ""}`;
-        el.inspStats.textContent = `DMG ${st.damage} · RNG ${st.range} · SPD ${st.fireRate}/s`;
-        el.btnUpgrade.disabled = t.level >= 3 || s.jade < st.upgradeCost;
-        el.btnUpgrade.textContent = t.level >= 3 ? "Max Level" : `Upgrade (${st.upgradeCost})`;
+        el.inspStats.textContent = `DMG ${st.damage} · RNG ${st.range} · Wind ${st.windValue}/${st.targetValue} · Gauge ${st.gaugePercent}%`;
+        el.btnUpgrade.disabled = t.level >= t.maxLevel || s.jade < st.upgradeCost;
+        el.btnUpgrade.textContent = t.level >= t.maxLevel ? "Max Level" : `Upgrade (${st.upgradeCost})`;
         el.btnSell.textContent = `Sell (+${st.sellValue})`;
       } else {
         el.inspector.classList.add("hidden");
@@ -136,7 +137,7 @@
 
   // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
-    if (game.mode !== "playing" && game.mode !== "paused") return;
+    if (!game.state.is(GameState.PLAYING) && !game.state.is(GameState.PAUSED)) return;
     if (e.key === "p" || e.key === "P") {
       game.togglePause();
     } else if (e.key === "Escape") {

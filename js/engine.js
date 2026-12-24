@@ -3,6 +3,9 @@
 
   const C = window.JADE_CONFIG;
   const Sound = window.JadeSound;
+  const GameState = window.GameState;
+  const GameStateManager = window.GameStateManager;
+  const Tower = window.Tower;
 
   function cellKey(c, r) {
     return `${c},${r}`;
@@ -34,7 +37,8 @@
       this.lastTs = 0;
       this.rafId = null;
 
-      this.mode = "menu"; // menu | playing | paused | gameover | victory
+      this.state = new GameStateManager(GameState.MENU);
+      this.state.subscribe(() => this.emitState());
       this.speedMult = 1;
       this.hoverCell = null;
       this.buildTowerId = C.TOWER_DEFS[0].id;
@@ -64,23 +68,19 @@
 
     startGame() {
       this.resetState();
-      this.mode = "playing";
-      this.emitState();
+      this.state.transition(GameState.PLAYING, "start");
     }
 
     goToMenu() {
-      this.mode = "menu";
       this.selectedTower = null;
-      this.emitState();
+      this.state.transition(GameState.MENU, "menu");
     }
 
     togglePause() {
-      if (this.mode === "playing") {
-        this.mode = "paused";
-        this.emitState();
-      } else if (this.mode === "paused") {
-        this.mode = "playing";
-        this.emitState();
+      if (this.state.is(GameState.PLAYING)) {
+        this.state.transition(GameState.PAUSED, "user_pause");
+      } else if (this.state.is(GameState.PAUSED)) {
+        this.state.transition(GameState.PLAYING, "user_resume");
       }
     }
 
@@ -102,7 +102,7 @@
     }
 
     sendNextWave() {
-      if (this.mode !== "playing") return;
+      if (!this.state.is(GameState.PLAYING)) return;
       if (this.spawnQueue.length > 0) return;
       if (this.wave >= C.WAVES.length) return;
 
@@ -130,26 +130,16 @@
     }
 
     getTowerStats(t) {
-      const lvlMult = 1 + (t.level - 1) * 0.42;
-      const windAligned = Math.cos(this.wind.angle - t.aimAngle) > 0.35;
-      return {
-        damage: Math.round(t.def.damage * lvlMult),
-        range: Math.round(t.def.range + (t.level - 1) * 16 + (windAligned ? 14 : 0)),
-        fireRate: +(t.def.fireRate * (1 + (t.level - 1) * 0.14) * (windAligned ? 1.18 : 1)).toFixed(2),
-        upgradeCost: Math.round(t.def.cost * 0.85 * t.level),
-        sellValue: Math.round(t.invested * 0.7),
-        windAligned,
-      };
+      return t.getEffectiveStats();
     }
 
     upgradeSelected() {
       const t = this.selectedTower;
-      if (!t || t.level >= 3) return;
+      if (!t || t.level >= t.maxLevel) return;
       const stats = this.getTowerStats(t);
       if (this.jade < stats.upgradeCost) return;
       this.jade -= stats.upgradeCost;
-      t.invested += stats.upgradeCost;
-      t.level += 1;
+      t.upgrade(stats.upgradeCost);
       Sound.upgradeTower();
       this.spawnBurst(t.x, t.y, "#e4c678", 12);
       this.addPopup(t.x, t.y - 24, `Lv ${t.level}!`, "#e4c678");
@@ -177,7 +167,7 @@
         this.hoverCell = null;
       });
       this.canvas.addEventListener("click", (e) => {
-        if (this.mode !== "playing") return;
+        if (!this.state.is(GameState.PLAYING)) return;
         const { c, r } = this.pointerToCell(e);
         const existing = this.towers.find((t) => t.c === c && t.r === r);
         if (existing) {
@@ -197,18 +187,7 @@
           return;
         }
         this.jade -= def.cost;
-        const tower = {
-          def,
-          c,
-          r,
-          x: c * C.TILE_SIZE + C.TILE_SIZE / 2,
-          y: r * C.TILE_SIZE + C.TILE_SIZE / 2,
-          level: 1,
-          invested: def.cost,
-          cooldown: 0,
-          aimAngle: this.wind.angle,
-          spin: 0,
-        };
+        const tower = new Tower(def, c, r, C.TILE_SIZE, this.wind);
         this.towers.push(tower);
         this.selectedTower = tower;
         Sound.placeTower();
@@ -441,7 +420,7 @@
         this.lastTs = ts;
 
         this.updateVisuals(rawDt);
-        if (this.mode === "playing") {
+        if (this.state.is(GameState.PLAYING)) {
           this.updateGame(rawDt * this.speedMult);
         }
         this.render();
@@ -514,8 +493,7 @@
             this.addPopup(e.x - 10, e.y - 20, "-1 Harmony", "#e2786c");
             this.emitState();
             if (this.lives <= 0) {
-              this.mode = "gameover";
-              this.emitState();
+              this.state.transition(GameState.GAME_OVER, "shrine_overrun");
               return;
             }
           }
@@ -527,7 +505,7 @@
 
       // Towers
       for (const t of this.towers) {
-        t.spin += dt * (2.2 + this.wind.speed * 0.14);
+        t.updateWindAndGauge(this.wind, dt);
         t.cooldown = Math.max(0, t.cooldown - dt);
         const stats = this.getTowerStats(t);
         let target = null;
@@ -597,9 +575,8 @@
 
       // Check victory
       if (this.wave === C.WAVES.length && this.spawnQueue.length === 0 && this.enemies.length === 0) {
-        this.mode = "victory";
         Sound.victory();
-        this.emitState();
+        this.state.transition(GameState.WIN, "waves_cleared");
       }
     }
 
@@ -658,7 +635,7 @@
       }
 
       // Build preview
-      if (this.mode === "playing" && this.hoverCell && this.buildTowerId) {
+      if (this.state.is(GameState.PLAYING) && this.hoverCell && this.buildTowerId) {
         const def = C.TOWER_DEFS.find((d) => d.id === this.buildTowerId);
         const { c, r } = this.hoverCell;
         const ok = this.canBuildAt(c, r) && this.jade >= def.cost;
@@ -763,6 +740,15 @@
       ctx.fill();
       ctx.stroke();
 
+      // Wind resonance gauge arc around tower base
+      const gaugeStart = -Math.PI * 0.5;
+      const gaugeEnd = gaugeStart + Math.PI * 2 * Math.max(0, Math.min(1, t.gauge));
+      ctx.strokeStyle = t.windAligned ? "#e4c678" : "#5ed4a8";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 21.5, gaugeStart, gaugeEnd);
+      ctx.stroke();
+
       // Rotating anemometer cups / blades
       ctx.save();
       ctx.rotate(t.spin);
@@ -833,7 +819,7 @@
     emitState() {
       if (this.cb.onState) {
         this.cb.onState({
-          mode: this.mode,
+          mode: this.state.current,
           jade: this.jade,
           lives: this.lives,
           wave: this.wave,
