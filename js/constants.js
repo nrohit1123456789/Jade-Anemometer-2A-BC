@@ -148,13 +148,14 @@
     {
       id: 2,
       name: "Koi Terrace",
-      description: "Stronger breezes · Mixed beetles, moths & husks",
+      description: "3 starter towers · Rotating spotlight & mixed waves",
       waves: 6,
       jade: 220,
       lives: 18,
       starters: [
         { defIndex: 0, c: 2, r: 3, target: 36 },
-        { defIndex: 2, c: 6, r: 5, target: 62 },
+        { defIndex: 2, c: 6, r: 5, target: 52 },
+        { defIndex: 1, c: 10, r: 3, target: 64 },
       ],
     },
     {

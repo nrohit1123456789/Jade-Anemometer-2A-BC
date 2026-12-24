@@ -31,6 +31,12 @@
       this.bgCanvas.height = C.CANVAS_HEIGHT;
       this.renderStaticBackground();
 
+      this.maskCanvas = document.createElement("canvas");
+      this.maskCanvas.width = C.CANVAS_WIDTH;
+      this.maskCanvas.height = C.CANVAS_HEIGHT;
+      this.maskCtx = this.maskCanvas.getContext("2d");
+      this.spotlightAngle = 0;
+
       this.petals = this.createPetals(28);
       this.ripples = [];
       this.time = 0;
@@ -109,10 +115,11 @@
         return t;
       });
       this.selectedTower = this.towers[0] || null;
-      this.tutorialDismissed = this.currentLevelIndex !== 0;
+      this.tutorialDismissed = this.currentLevelIndex > 1;
       this.tutorialMatchedT1 = false;
       this.tutorialSelectedT2 = false;
       this.tutorialMatchedT2 = false;
+      this.spotlightAngle = 0;
       this.emitState();
     }
 
@@ -552,6 +559,10 @@
 
     updateVisuals(dt) {
       this.time += dt;
+      // Rotate Level 2 courtyard spotlight smoothly
+      if (this.currentLevelIndex === 1 && this.state.is(GameState.PLAYING)) {
+        this.spotlightAngle = (this.spotlightAngle + dt * 0.52) % (Math.PI * 2);
+      }
       // Smoothly interpolate rotor angle toward target (0° - 90°)
       this.rotorAngleDeg += (this.rotorTargetAngleDeg - this.rotorAngleDeg) * Math.min(1, dt * 8);
       const efficiency = 0.55 + Math.sin((this.rotorAngleDeg * Math.PI) / 180) * 0.75;
@@ -857,6 +868,57 @@
         ctx.fillText(pp.text, pp.x, pp.y);
       }
       ctx.globalAlpha = 1;
+
+      // Level 2 rotating spotlight visibility mask (softly dimmed so towers stay readable)
+      if (this.currentLevelIndex === 1 && this.state.is(GameState.PLAYING)) {
+        this.drawSpotlightMask(ctx);
+      }
+    }
+
+    drawSpotlightMask(ctx) {
+      const mctx = this.maskCtx;
+      const w = C.CANVAS_WIDTH;
+      const h = C.CANVAS_HEIGHT;
+      const sx = w * 0.5 + Math.cos(this.spotlightAngle) * 230;
+      const sy = h * 0.5 + Math.sin(this.spotlightAngle) * 145;
+      const r = 175;
+
+      mctx.globalCompositeOperation = "source-over";
+      mctx.clearRect(0, 0, w, h);
+      mctx.fillStyle = "rgba(6, 16, 13, 0.56)";
+      mctx.fillRect(0, 0, w, h);
+
+      // Cut out bright spotlight circle smoothly
+      mctx.globalCompositeOperation = "destination-out";
+      const grad = mctx.createRadialGradient(sx, sy, r * 0.35, sx, sy, r);
+      grad.addColorStop(0, "rgba(0,0,0,1)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      mctx.fillStyle = grad;
+      mctx.beginPath();
+      mctx.arc(sx, sy, r, 0, Math.PI * 2);
+      mctx.fill();
+
+      // Always keep selected tower gently visible for fair play
+      if (this.selectedTower) {
+        const tg = mctx.createRadialGradient(this.selectedTower.x, this.selectedTower.y, 20, this.selectedTower.x, this.selectedTower.y, 82);
+        tg.addColorStop(0, "rgba(0,0,0,0.9)");
+        tg.addColorStop(1, "rgba(0,0,0,0)");
+        mctx.fillStyle = tg;
+        mctx.beginPath();
+        mctx.arc(this.selectedTower.x, this.selectedTower.y, 82, 0, Math.PI * 2);
+        mctx.fill();
+      }
+
+      ctx.drawImage(this.maskCanvas, 0, 0);
+
+      // Subtle warm golden spotlight rim
+      ctx.save();
+      ctx.strokeStyle = "rgba(228, 198, 120, 0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r * 0.92, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
     drawTower(ctx, t) {
@@ -1092,6 +1154,13 @@
 
     getTutorialHint() {
       if (this.tutorialDismissed || !this.state.is(GameState.PLAYING) || this.wave > 1) return null;
+      if (this.currentLevelIndex === 1) {
+        return {
+          step: "Level 2 · Spotlight",
+          html: `A rotating spotlight sweeps <strong>Koi Terrace</strong>. You can still select all 3 towers anytime with click or <code>W</code>/<code>S</code>.`,
+        };
+      }
+      if (this.currentLevelIndex !== 0) return null;
       const t1 = this.towers[0];
       const t2 = this.towers[1];
       if (!t1 || !t2) return null;
