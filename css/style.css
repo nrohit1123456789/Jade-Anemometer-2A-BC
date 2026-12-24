@@ -274,6 +274,65 @@ body {
   width: min(560px, 100%);
 }
 
+.modal-tutorial {
+  width: min(680px, 100%);
+  max-height: 92%;
+  overflow-y: auto;
+}
+
+.tutorial-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 10px;
+  margin: 14px 0 18px;
+  text-align: left;
+}
+
+.tut-card {
+  padding: 11px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-jade);
+  border-radius: var(--radius-md);
+}
+
+.tut-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  margin-bottom: 6px;
+  background: rgba(94, 212, 168, 0.16);
+  color: var(--gold);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.tut-card h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--cream);
+}
+
+.tut-card p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.tut-card code {
+  background: rgba(94, 212, 168, 0.16);
+  color: var(--jade-bright);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.tut-keys {
+  line-height: 1.65;
+}
+
 .level-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

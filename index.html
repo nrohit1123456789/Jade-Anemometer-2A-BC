@@ -110,17 +110,47 @@
           </div>
         </section>
 
-        <!-- How to Play Modal -->
+        <!-- How to Play / Tutorial Overlay -->
         <section id="howto-overlay" class="overlay hidden" aria-label="How to play">
-          <div class="modal-card">
+          <div class="modal-card modal-tutorial">
+            <p class="menu-eyebrow">Beginner Guide</p>
             <h2>How to Play</h2>
-            <ul class="howto-list">
-              <li><strong>Place Towers:</strong> Select a jade tower from the bottom bar (or press <code>1</code>–<code>4</code>), then click any mossy garden tile.</li>
-              <li><strong>Follow the Wind:</strong> The garden breeze shifts between waves. Towers aligned with the wind gain bonus attack speed and range.</li>
-              <li><strong>Defend the Shrine:</strong> Stop blight creatures walking the stone path before they reach the carved Jade Shrine.</li>
-              <li><strong>Upgrade &amp; Sell:</strong> Click an existing tower to inspect, upgrade, or reclaim Jade.</li>
-              <li><strong>Shortcuts:</strong> <code>Space</code> sends the next wave, <code>P</code> pauses, <code>Esc</code> cancels selection.</li>
-            </ul>
+            <div class="tutorial-grid">
+              <div class="tut-card">
+                <div class="tut-icon" aria-hidden="true">◎</div>
+                <h3>Jade Anemometer</h3>
+                <p>The spinning jade cups measure the garden breeze. Turn the rotor between <strong>0°</strong> and <strong>90°</strong> to change wind speed.</p>
+              </div>
+              <div class="tut-card">
+                <div class="tut-icon" aria-hidden="true">⛨</div>
+                <h3>Tower Selection</h3>
+                <p>Click a tower on the garden map or press <code>W</code>/<code>S</code> to switch between towers. Drag a tower onto open moss to move it.</p>
+              </div>
+              <div class="tut-card">
+                <div class="tut-icon" aria-hidden="true">≈</div>
+                <h3>Wind Matching</h3>
+                <p>Each tower has a wind bar with a white target mark. Match the green bar to the mark so it turns <strong>gold</strong> for bonus speed &amp; score.</p>
+              </div>
+              <div class="tut-card">
+                <div class="tut-icon" aria-hidden="true">◐</div>
+                <h3>Rotating Spotlight</h3>
+                <p>On Levels 2, 4, and 5 a bright beam sweeps the courtyard. Towers stay readable and selectable anytime—even outside the light.</p>
+              </div>
+              <div class="tut-card">
+                <div class="tut-icon" aria-hidden="true">⟐</div>
+                <h3>Counterweight</h3>
+                <p>Extreme rotor angles slowly crack the hanging stone counterweight. Keep the rotor near <strong>15°–75°</strong> to stay safe and recover.</p>
+              </div>
+              <div class="tut-card">
+                <div class="tut-icon" aria-hidden="true">⌨</div>
+                <h3>Controls</h3>
+                <p class="tut-keys">
+                  <code>A</code>/<code>D</code> Angle · <code>W</code>/<code>S</code> Tower<br />
+                  <code>Space</code> Confirm / Wave · <code>P</code> Pause<br />
+                  <code>R</code> Restart · <code>M</code> Mute · Click/Drag Mouse
+                </p>
+              </div>
+            </div>
             <button id="btn-howto-close" class="btn btn-primary" type="button">Got It</button>
           </div>
         </section>
