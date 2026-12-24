@@ -172,6 +172,37 @@
         { defIndex: 3, c: 12, r: 6, target: 68 },
       ],
     },
+    {
+      id: 4,
+      name: "Lantern Basin",
+      description: "5 starter towers · Spotlight & counterweight combined",
+      waves: 10,
+      jade: 230,
+      lives: 16,
+      starters: [
+        { defIndex: 0, c: 2, r: 3, target: 32 },
+        { defIndex: 1, c: 4, r: 5, target: 44 },
+        { defIndex: 2, c: 6, r: 5, target: 52 },
+        { defIndex: 0, c: 8, r: 4, target: 60 },
+        { defIndex: 3, c: 12, r: 6, target: 68 },
+      ],
+    },
+    {
+      id: 5,
+      name: "Imperial Gale",
+      description: "6 starter towers · Master spotlight, wind & stability",
+      waves: 10,
+      jade: 250,
+      lives: 16,
+      starters: [
+        { defIndex: 0, c: 2, r: 3, target: 30 },
+        { defIndex: 1, c: 4, r: 5, target: 40 },
+        { defIndex: 2, c: 6, r: 5, target: 48 },
+        { defIndex: 1, c: 8, r: 4, target: 56 },
+        { defIndex: 0, c: 10, r: 3, target: 62 },
+        { defIndex: 3, c: 12, r: 6, target: 70 },
+      ],
+    },
   ];
 
   window.JADE_CONFIG = {

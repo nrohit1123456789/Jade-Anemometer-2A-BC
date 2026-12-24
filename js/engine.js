@@ -115,7 +115,7 @@
         return t;
       });
       this.selectedTower = this.towers[0] || null;
-      this.tutorialDismissed = this.currentLevelIndex > 2;
+      this.tutorialDismissed = false;
       this.tutorialMatchedT1 = false;
       this.tutorialSelectedT2 = false;
       this.tutorialMatchedT2 = false;
@@ -564,9 +564,10 @@
 
     updateVisuals(dt) {
       this.time += dt;
-      // Rotate Level 2 courtyard spotlight smoothly
-      if (this.currentLevelIndex === 1 && this.state.is(GameState.PLAYING)) {
-        this.spotlightAngle = (this.spotlightAngle + dt * 0.52) % (Math.PI * 2);
+      // Rotate courtyard spotlight on Levels 2, 4 and 5
+      if ((this.currentLevelIndex === 1 || this.currentLevelIndex >= 3) && this.state.is(GameState.PLAYING)) {
+        const spotSpeed = this.currentLevelIndex === 4 ? 0.76 : this.currentLevelIndex === 3 ? 0.64 : 0.52;
+        this.spotlightAngle = (this.spotlightAngle + dt * spotSpeed) % (Math.PI * 2);
       }
       // Smoothly interpolate rotor angle toward target (0° - 90°)
       this.rotorAngleDeg += (this.rotorTargetAngleDeg - this.rotorAngleDeg) * Math.min(1, dt * 8);
@@ -717,15 +718,17 @@
         if (pp.life <= 0) this.popups.splice(i, 1);
       }
 
-      // Counterweight stability update (Level 3 intensifies the challenge slightly while staying fair)
-      const isL3 = this.currentLevelIndex === 2;
-      const extremeAngle = isL3
+      // Counterweight stability update (scales gradually across Levels 3–5 while staying fair)
+      const lvlIdx = this.currentLevelIndex;
+      const tightZone = lvlIdx >= 2;
+      const extremeAngle = tightZone
         ? (this.rotorAngleDeg < 15 || this.rotorAngleDeg > 75)
         : (this.rotorAngleDeg < 12 || this.rotorAngleDeg > 78);
+      const drainRate = lvlIdx === 4 ? 8.6 : lvlIdx === 3 ? 7.8 : lvlIdx === 2 ? 7.0 : 5.2;
       const anyAligned = this.towers.some((t) => t.windAligned);
       if (this.spawnQueue.length > 0 || this.enemies.length > 0) {
         if (extremeAngle) {
-          this.stability = Math.max(0, this.stability - dt * (isL3 ? 7.0 : 5.2));
+          this.stability = Math.max(0, this.stability - dt * drainRate);
         } else if (anyAligned) {
           this.stability = Math.min(100, this.stability + dt * 4.5);
         } else {
@@ -912,8 +915,8 @@
       }
       ctx.globalAlpha = 1;
 
-      // Level 2 rotating spotlight visibility mask (softly dimmed so towers stay readable)
-      if (this.currentLevelIndex === 1 && this.state.is(GameState.PLAYING)) {
+      // Rotating spotlight visibility mask on Levels 2, 4, and 5
+      if ((this.currentLevelIndex === 1 || this.currentLevelIndex >= 3) && this.state.is(GameState.PLAYING)) {
         this.drawSpotlightMask(ctx);
       }
     }
@@ -1267,6 +1270,18 @@
         return {
           step: "Level 3 · Counterweight",
           html: `Balance all 4 towers while keeping the rotor between <code>15°</code>–<code>75°</code> so the counterweight stays intact.`,
+        };
+      }
+      if (this.currentLevelIndex === 3) {
+        return {
+          step: "Level 4 · Lantern Basin",
+          html: `5 towers, spotlight &amp; counterweight active! Tune wind targets carefully and stay inside <code>15°</code>–<code>75°</code>.`,
+        };
+      }
+      if (this.currentLevelIndex === 4) {
+        return {
+          step: "Level 5 · Imperial Gale",
+          html: `Final defense with 6 towers, faster spotlight &amp; strict counterweight. Cycle with <code>W</code>/<code>S</code> and balance every breeze!`,
         };
       }
       if (this.currentLevelIndex !== 0) return null;
