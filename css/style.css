@@ -333,6 +333,33 @@ body {
   line-height: 1.65;
 }
 
+.end-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 12px 0 18px;
+}
+
+.end-stat-box {
+  padding: 8px 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-jade);
+  border-radius: 10px;
+}
+
+.end-stat-box span {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.end-stat-box strong {
+  font-size: 14px;
+  color: var(--cream);
+}
+
 .level-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

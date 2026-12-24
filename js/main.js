@@ -19,7 +19,9 @@
     endTitle: document.getElementById("end-title"),
     endStars: document.getElementById("end-stars"),
     endSummary: document.getElementById("end-summary"),
+    endStats: document.getElementById("end-stats"),
     btnNextLevel: document.getElementById("btn-next-level"),
+    btnPlayAgain: document.getElementById("btn-play-again"),
     hudJade: document.getElementById("hud-jade"),
     hudLives: document.getElementById("hud-lives"),
     hudWave: document.getElementById("hud-wave"),
@@ -119,13 +121,30 @@
         el.endTitle.textContent = `Level ${s.levelIndex + 1} Complete!`;
         if (el.endStars) el.endStars.textContent = `${"★".repeat(s.lastStars)}${"☆".repeat(3 - s.lastStars)}`;
         if (el.btnNextLevel) el.btnNextLevel.classList.toggle("hidden", !s.hasNextLevel);
-        el.endSummary.textContent = `Score: ${s.score} · Reward: +${s.lastReward} Jade · ${s.lives} Harmony left.`;
+        if (el.btnPlayAgain) el.btnPlayAgain.className = s.hasNextLevel ? "btn btn-secondary" : "btn btn-primary";
+        el.endSummary.textContent = `Earned +${s.lastReward} Jade reward. ${s.progress.completed.length} / ${C.LEVELS.length} levels cleared.`;
+        if (el.endStats) {
+          const best = (s.progress.bestScores && s.progress.bestScores[s.levelIndex + 1]) || s.score;
+          el.endStats.innerHTML = `
+            <div class="end-stat-box"><span>Score</span><strong>${s.score}</strong></div>
+            <div class="end-stat-box"><span>Best</span><strong>${best}</strong></div>
+            <div class="end-stat-box"><span>Unlocked</span><strong>${s.progress.unlockedLevel} / ${C.LEVELS.length}</strong></div>
+          `;
+        }
       } else if (s.mode === GameState.GAME_OVER) {
         el.endEyebrow.textContent = "Shrine Overrun";
-        el.endTitle.textContent = "Defeat";
+        el.endTitle.textContent = "Game Over";
         if (el.endStars) el.endStars.textContent = "";
         if (el.btnNextLevel) el.btnNextLevel.classList.add("hidden");
-        el.endSummary.textContent = `Score: ${s.score} · Reached Wave ${s.wave}. Adjust your towers and try again.`;
+        if (el.btnPlayAgain) el.btnPlayAgain.className = "btn btn-primary";
+        el.endSummary.textContent = `Reached Wave ${s.wave} of ${s.totalWaves}. Your unlocked levels are saved.`;
+        if (el.endStats) {
+          el.endStats.innerHTML = `
+            <div class="end-stat-box"><span>Score</span><strong>${s.score}</strong></div>
+            <div class="end-stat-box"><span>Stability</span><strong>${s.stability}%</strong></div>
+            <div class="end-stat-box"><span>Unlocked</span><strong>${s.progress.unlockedLevel} / ${C.LEVELS.length}</strong></div>
+          `;
+        }
       }
 
       el.hudJade.textContent = s.jade;
@@ -206,6 +225,14 @@
   document.getElementById("btn-menu-pause").addEventListener("click", () => game.goToMenu());
   document.getElementById("btn-play-again").addEventListener("click", () => game.startGame());
   if (el.btnNextLevel) el.btnNextLevel.addEventListener("click", () => game.startNextLevel());
+  const btnLevelsEnd = document.getElementById("btn-levels-end");
+  if (btnLevelsEnd) {
+    btnLevelsEnd.addEventListener("click", () => {
+      game.goToMenu();
+      renderLevelGrid(game, game.progress);
+      el.levelSelectOverlay.classList.remove("hidden");
+    });
+  }
   document.getElementById("btn-menu-end").addEventListener("click", () => game.goToMenu());
   document.getElementById("btn-upgrade").addEventListener("click", () => game.upgradeSelected());
   document.getElementById("btn-sell").addEventListener("click", () => game.sellSelected());
