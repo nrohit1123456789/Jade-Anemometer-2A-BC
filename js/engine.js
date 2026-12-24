@@ -69,7 +69,24 @@
       this.popups = [];
       this.spawnQueue = [];
       this.spawnTimer = 0;
-      this.selectedTower = null;
+
+      // Level 1 starter setup: 2 pre-placed towers with simple, achievable targets
+      const t1 = new Tower(C.TOWER_DEFS[0], 2, 3, C.TILE_SIZE, this.wind);
+      t1.targetValue = 42;
+      t1.ensureAchievableTarget(this.wind.speed);
+      t1.updateWindAndGauge(this.wind, 1, this.rotorAngleDeg);
+
+      const t2 = new Tower(C.TOWER_DEFS[1], 4, 5, C.TILE_SIZE, this.wind);
+      t2.targetValue = 58;
+      t2.ensureAchievableTarget(this.wind.speed);
+      t2.updateWindAndGauge(this.wind, 1, this.rotorAngleDeg);
+
+      this.towers = [t1, t2];
+      this.selectedTower = t1;
+      this.tutorialDismissed = false;
+      this.tutorialMatchedT1 = false;
+      this.tutorialSelectedT2 = false;
+      this.tutorialMatchedT2 = false;
       this.emitState();
     }
 
@@ -581,6 +598,8 @@
       for (const t of this.towers) {
         t.updateWindAndGauge(this.wind, dt, this.rotorAngleDeg);
         t.cooldown = Math.max(0, t.cooldown - dt);
+        if (this.towers[0] === t && t.windAligned) this.tutorialMatchedT1 = true;
+        if (this.towers[1] === t && t.windAligned) this.tutorialMatchedT2 = true;
         const stats = this.getTowerStats(t);
         let target = null;
         let bestProgress = -1;
@@ -1028,6 +1047,37 @@
       ctx.restore();
     }
 
+    getTutorialHint() {
+      if (this.tutorialDismissed || !this.state.is(GameState.PLAYING) || this.wave > 1) return null;
+      const t1 = this.towers[0];
+      const t2 = this.towers[1];
+      if (!t1 || !t2) return null;
+      if (this.selectedTower === t2) this.tutorialSelectedT2 = true;
+
+      if (!this.tutorialMatchedT1) {
+        return {
+          step: "Level 1 · Step 1/3",
+          html: `Use <code>A</code>/<code>D</code> or the slider to match <strong>${t1.def.name}</strong> to target <strong>${t1.targetValue}</strong>.`,
+        };
+      }
+      if (!this.tutorialSelectedT2) {
+        return {
+          step: "Level 1 · Step 2/3",
+          html: `Great! Press <code>W</code>/<code>S</code> or click <strong>${t2.def.name}</strong> to select the second tower.`,
+        };
+      }
+      if (!this.tutorialMatchedT2) {
+        return {
+          step: "Level 1 · Step 3/3",
+          html: `Match <strong>${t2.def.name}</strong> to target <strong>${t2.targetValue}</strong>, then press <code>Space</code> to send Wave 1.`,
+        };
+      }
+      return {
+        step: "Level 1 · Ready!",
+        html: `Both towers are tuned! Press <code>Space</code> or click <strong>Send Wave</strong> to begin.`,
+      };
+    }
+
     emitState() {
       if (this.cb.onState) {
         this.cb.onState({
@@ -1043,6 +1093,7 @@
           buildTowerId: this.buildTowerId,
           selectedTower: this.selectedTower,
           selectedStats: this.selectedTower ? this.getTowerStats(this.selectedTower) : null,
+          tutorial: this.getTutorialHint(),
         });
       }
     }

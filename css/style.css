@@ -519,6 +519,65 @@ body {
   color: var(--gold);
 }
 
+/* Level 1 Tutorial Banner */
+.tutorial-banner {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: 310px;
+  padding: 10px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-md);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+  z-index: 4;
+}
+
+.tutorial-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.tutorial-step {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.tutorial-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 2px;
+}
+
+.tutorial-close:hover {
+  color: var(--cream);
+}
+
+.tutorial-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--cream);
+}
+
+.tutorial-text code {
+  background: rgba(94, 212, 168, 0.16);
+  color: var(--jade-bright);
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 11.5px;
+}
+
 /* Floating Tower Inspector */
 .tower-inspector {
   position: absolute;

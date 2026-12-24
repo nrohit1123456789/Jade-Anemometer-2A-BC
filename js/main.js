@@ -23,6 +23,10 @@
     windArrow: document.getElementById("wind-arrow"),
     rotorSlider: document.getElementById("rotor-angle-slider"),
     hudRotorAngle: document.getElementById("hud-rotor-angle"),
+    tutorialBanner: document.getElementById("tutorial-banner"),
+    tutorialStep: document.getElementById("tutorial-step"),
+    tutorialText: document.getElementById("tutorial-text"),
+    btnTutorialDismiss: document.getElementById("btn-tutorial-dismiss"),
     btnWave: document.getElementById("btn-wave"),
     btnSpeed: document.getElementById("btn-speed"),
     btnSound: document.getElementById("btn-sound"),
@@ -100,6 +104,14 @@
         card.classList.toggle("unaffordable", s.jade < def.cost);
       });
 
+      if (s.tutorial && el.tutorialBanner) {
+        el.tutorialBanner.classList.remove("hidden");
+        el.tutorialStep.textContent = s.tutorial.step;
+        el.tutorialText.innerHTML = s.tutorial.html;
+      } else if (el.tutorialBanner) {
+        el.tutorialBanner.classList.add("hidden");
+      }
+
       if (s.selectedTower && s.selectedStats) {
         const t = s.selectedTower;
         const st = s.selectedStats;
@@ -139,6 +151,12 @@
   if (btnRotorInc) btnRotorInc.addEventListener("click", () => game.adjustRotorAngle(5));
   if (el.rotorSlider) {
     el.rotorSlider.addEventListener("input", (e) => game.setRotorAngle(e.target.value));
+  }
+  if (el.btnTutorialDismiss) {
+    el.btnTutorialDismiss.addEventListener("click", () => {
+      game.tutorialDismissed = true;
+      game.emitState();
+    });
   }
 
   const onToggleSound = () => {
