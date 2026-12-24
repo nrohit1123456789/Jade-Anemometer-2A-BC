@@ -579,7 +579,7 @@
 
       // Towers
       for (const t of this.towers) {
-        t.updateWindAndGauge(this.wind, dt);
+        t.updateWindAndGauge(this.wind, dt, this.rotorAngleDeg);
         t.cooldown = Math.max(0, t.cooldown - dt);
         const stats = this.getTowerStats(t);
         let target = null;
@@ -861,6 +861,19 @@
         ctx.arc(-6 + i * 6, 17, 2.3, 0, Math.PI * 2);
         ctx.fill();
       }
+
+      // Clear wind-speed gauge bar showing current vs target (0-100)
+      const gw = 38;
+      const gh = 5;
+      const gx = -gw / 2;
+      const gy = 22;
+      ctx.fillStyle = "rgba(11, 25, 21, 0.85)";
+      ctx.fillRect(gx, gy, gw, gh);
+      ctx.fillStyle = t.windAligned ? "#e4c678" : "#5ed4a8";
+      ctx.fillRect(gx, gy, gw * Math.max(0, Math.min(1, t.gauge)), gh);
+      const tx = gx + gw * Math.max(0, Math.min(1, t.targetValue / 100));
+      ctx.fillStyle = "#f4efe2";
+      ctx.fillRect(tx - 1, gy - 1.5, 2, gh + 3);
 
       ctx.restore();
     }

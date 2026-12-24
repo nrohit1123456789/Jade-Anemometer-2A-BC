@@ -3,6 +3,21 @@
 
   let nextTowerId = 1;
 
+  function clampWind(val) {
+    return Math.max(0, Math.min(100, val));
+  }
+
+  function computeWindSpeed(baseWind, rotorAngleDeg) {
+    return clampWind(baseWind + (rotorAngleDeg - 45) * 0.8);
+  }
+
+  function getAchievableRange(baseWind) {
+    return {
+      min: Math.round(computeWindSpeed(baseWind, 0)),
+      max: Math.round(computeWindSpeed(baseWind, 90)),
+    };
+  }
+
   class Tower {
     constructor(def, c, r, tileSize, initialWind) {
       this.id = nextTowerId++;
@@ -21,33 +36,43 @@
       this.aimAngle = initialWind ? initialWind.angle : 0;
       this.spin = 0;
 
-      // Reusable wind & gauge properties
-      this.targetValue = Math.round(10 + (def.cost / 20)); // Desired wind resonance threshold (kt)
-      this.windValue = initialWind ? initialWind.speed : 12;
-      this.gauge = 0.25; // Normalized 0..1 gauge
+      // Reusable wind & gauge properties (0..100 scale)
+      const baseWind = initialWind ? initialWind.speed : 50;
+      const offset = ((this.id * 13) % 37) - 18; // deterministic variety per tower
+      this.targetValue = Math.round(clampWind(baseWind + offset));
+      this.ensureAchievableTarget(baseWind);
+      this.windValue = Math.round(computeWindSpeed(baseWind, 45));
+      this.gauge = this.windValue / 100; // Normalized 0..1 gauge
       this.windAligned = false;
     }
 
-    updateWindAndGauge(wind, dt) {
-      const alignment = Math.cos(wind.angle - this.aimAngle);
-      this.windAligned = alignment > 0.35;
+    ensureAchievableTarget(baseWind) {
+      const range = getAchievableRange(baseWind);
+      this.targetValue = Math.max(range.min, Math.min(range.max, this.targetValue));
+    }
 
-      // Effective local wind value at this tower
-      const directionalFactor = 0.65 + Math.max(0, alignment) * 0.55;
-      this.windValue = +(wind.speed * directionalFactor).toFixed(1);
+    updateWindAndGauge(wind, dt, rotorAngleDeg = 45) {
+      const baseWind = wind.speed;
+      this.ensureAchievableTarget(baseWind);
 
-      // Rotate anemometer proportional to local wind value
-      this.spin += dt * (1.8 + this.windValue * 0.16);
+      // Planned formula: baseWind + (rotorAngle - 45) * 0.8, clamped to [0, 100]
+      const computed = computeWindSpeed(baseWind, rotorAngleDeg);
+      this.windValue = +computed.toFixed(1);
 
-      // Update resonance gauge (0..1) relative to targetValue
-      const ratio = this.windValue / Math.max(1, this.targetValue);
-      const targetGauge = Math.max(0.08, Math.min(1, ratio));
-      this.gauge += (targetGauge - this.gauge) * Math.min(1, dt * 2.2);
+      const diff = Math.abs(this.windValue - this.targetValue);
+      this.windAligned = diff <= 6;
+
+      // Rotate anemometer proportional to current wind value
+      this.spin += dt * (1.6 + this.windValue * 0.08);
+
+      // Smoothly update normalized gauge (0..1)
+      const targetGauge = this.windValue / 100;
+      this.gauge += (targetGauge - this.gauge) * Math.min(1, dt * 6);
     }
 
     getEffectiveStats() {
       const lvlMult = 1 + (this.level - 1) * 0.42;
-      const gaugeBonus = 1 + this.gauge * 0.2;
+      const gaugeBonus = 1 + (this.windAligned ? 0.25 : this.gauge * 0.15);
       return {
         damage: Math.round(this.def.damage * lvlMult),
         range: Math.round(this.def.range + (this.level - 1) * 16 + (this.windAligned ? 14 : 0)),
@@ -66,7 +91,6 @@
       if (this.level >= this.maxLevel) return false;
       this.invested += cost;
       this.level += 1;
-      this.targetValue = Math.round(this.targetValue + 2);
       return true;
     }
 
@@ -85,5 +109,6 @@
     }
   }
 
+  window.computeWindSpeed = computeWindSpeed;
   window.Tower = Tower;
 })();

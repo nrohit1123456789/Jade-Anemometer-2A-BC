@@ -37,12 +37,12 @@
   ];
 
   const WIND_DIRS = [
-    { label: "E", angle: 0, speed: 12 },
-    { label: "NE", angle: -Math.PI / 4, speed: 15 },
-    { label: "SE", angle: Math.PI / 4, speed: 10 },
-    { label: "N", angle: -Math.PI / 2, speed: 14 },
-    { label: "S", angle: Math.PI / 2, speed: 11 },
-    { label: "W", angle: Math.PI, speed: 13 },
+    { label: "E", angle: 0, speed: 50 },
+    { label: "NE", angle: -Math.PI / 4, speed: 58 },
+    { label: "SE", angle: Math.PI / 4, speed: 44 },
+    { label: "N", angle: -Math.PI / 2, speed: 54 },
+    { label: "S", angle: Math.PI / 2, speed: 46 },
+    { label: "W", angle: Math.PI, speed: 52 },
   ];
 
   const TOWER_DEFS = [
