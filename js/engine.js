@@ -75,10 +75,12 @@
           return {
             unlockedLevel: Math.max(1, Math.min(C.LEVELS.length, Number(parsed.unlockedLevel) || 1)),
             completed: Array.isArray(parsed.completed) ? parsed.completed : [],
+            bestScores: parsed.bestScores && typeof parsed.bestScores === "object" ? parsed.bestScores : {},
+            bestStars: parsed.bestStars && typeof parsed.bestStars === "object" ? parsed.bestStars : {},
           };
         }
       } catch (e) {}
-      return { unlockedLevel: 1, completed: [] };
+      return { unlockedLevel: 1, completed: [], bestScores: {}, bestStars: {} };
     }
 
     saveProgress() {
@@ -125,6 +127,12 @@
       this.stability = 100;
       this.crackLevel = 0;
       this.stabilityWarningShown = false;
+
+      // Scoring & reward tracking
+      this.score = 0;
+      this.windScoreAccum = 0;
+      this.lastStars = 0;
+      this.lastReward = 0;
       this.emitState();
     }
 
@@ -140,6 +148,14 @@
     startGame() {
       this.resetState();
       this.state.transition(GameState.PLAYING, "start");
+    }
+
+    startNextLevel() {
+      const nextIdx = this.currentLevelIndex + 1;
+      if (nextIdx < C.LEVELS.length) {
+        return this.startLevel(nextIdx);
+      }
+      return this.goToMenu();
     }
 
     goToMenu() {
@@ -727,6 +743,14 @@
       const drainRate = lvlIdx === 4 ? 6.4 : lvlIdx === 3 ? 5.6 : lvlIdx === 2 ? 4.8 : 3.8;
       const anyAligned = this.towers.some((t) => t.windAligned);
       if (this.spawnQueue.length > 0 || this.enemies.length > 0) {
+        if (anyAligned) {
+          this.windScoreAccum += dt * this.towers.filter((t) => t.windAligned).length * 4;
+          if (this.windScoreAccum >= 1) {
+            const pts = Math.floor(this.windScoreAccum);
+            this.score += pts;
+            this.windScoreAccum -= pts;
+          }
+        }
         if (extremeAngle) {
           this.stability = Math.max(0, this.stability - dt * drainRate);
         } else if (anyAligned) {
@@ -757,12 +781,22 @@
         return;
       }
 
-      // Check victory & unlock next level
+      // Check victory, calculate stars & rewards, and unlock next level
       if (this.wave === this.getTotalWaves() && this.spawnQueue.length === 0 && this.enemies.length === 0) {
-        const lvlId = (C.LEVELS[this.currentLevelIndex] || C.LEVELS[0]).id;
+        const lvl = C.LEVELS[this.currentLevelIndex] || C.LEVELS[0];
+        const lvlId = lvl.id;
+        const harmonyRatio = this.lives / Math.max(1, lvl.lives);
+        const stars = (harmonyRatio >= 0.85 && this.stability >= 60) ? 3 : harmonyRatio >= 0.6 ? 2 : 1;
+        const bonus = this.lives * 25 + Math.round(this.stability * 3);
+        this.score += bonus;
+        this.lastStars = stars;
+        this.lastReward = stars * 50;
+
         if (!this.progress.completed.includes(lvlId)) {
           this.progress.completed.push(lvlId);
         }
+        this.progress.bestScores[lvlId] = Math.max(this.progress.bestScores[lvlId] || 0, this.score);
+        this.progress.bestStars[lvlId] = Math.max(this.progress.bestStars[lvlId] || 0, stars);
         if (this.progress.unlockedLevel < Math.min(C.LEVELS.length, lvlId + 1)) {
           this.progress.unlockedLevel = Math.min(C.LEVELS.length, lvlId + 1);
         }
@@ -805,6 +839,7 @@
           if (idx >= 0) {
             this.enemies.splice(idx, 1);
             this.jade += e.type.reward;
+            this.score += e.type.reward * 10;
             this.addPopup(e.x, e.y - 12, `+${e.type.reward}`, "#5ed4a8");
             this.emitState();
           }
@@ -1322,6 +1357,10 @@
           lives: this.lives,
           wave: this.wave,
           totalWaves: this.getTotalWaves(),
+          score: this.score,
+          lastStars: this.lastStars,
+          lastReward: this.lastReward,
+          hasNextLevel: this.currentLevelIndex + 1 < C.LEVELS.length,
           levelIndex: this.currentLevelIndex,
           levelName: (C.LEVELS[this.currentLevelIndex] || C.LEVELS[0]).name,
           progress: this.progress,

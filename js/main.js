@@ -17,10 +17,13 @@
     endOverlay: document.getElementById("end-overlay"),
     endEyebrow: document.getElementById("end-eyebrow"),
     endTitle: document.getElementById("end-title"),
+    endStars: document.getElementById("end-stars"),
     endSummary: document.getElementById("end-summary"),
+    btnNextLevel: document.getElementById("btn-next-level"),
     hudJade: document.getElementById("hud-jade"),
     hudLives: document.getElementById("hud-lives"),
     hudWave: document.getElementById("hud-wave"),
+    hudScore: document.getElementById("hud-score"),
     hudStability: document.getElementById("hud-stability"),
     hudStabilityPill: document.getElementById("hud-stability-pill"),
     hudWindText: document.getElementById("hud-wind-text"),
@@ -76,11 +79,14 @@
       card.className = `level-card${unlocked ? "" : " locked"}${completed ? " completed" : ""}`;
       card.disabled = !unlocked;
       const badgeText = completed ? "Completed" : unlocked ? "Unlocked" : "Locked";
+      const starsCount = (progress.bestStars && progress.bestStars[lvl.id]) || 0;
+      const starsHtml = completed ? `${"★".repeat(starsCount)}${"☆".repeat(3 - starsCount)}` : "";
+      const bestScore = (progress.bestScores && progress.bestScores[lvl.id]) || 0;
       card.innerHTML = `
         <span class="level-badge">Level ${lvl.id} · ${badgeText}</span>
         <h3>${lvl.name}</h3>
         <p>${lvl.description}</p>
-        <p style="color:var(--gold);font-weight:700">${lvl.waves} Waves</p>
+        <p style="color:var(--gold);font-weight:700">${lvl.waves} Waves${starsHtml ? ` · ${starsHtml}` : ""}${bestScore ? ` · ${bestScore}` : ""}</p>
       `;
       if (unlocked) {
         card.addEventListener("click", () => {
@@ -108,17 +114,22 @@
 
       if (s.mode === GameState.WIN) {
         el.endEyebrow.textContent = "Courtyard Restored";
-        el.endTitle.textContent = "Victory";
-        el.endSummary.textContent = `You defended the Jade Shrine through all ${s.totalWaves} waves with ${s.lives} Harmony remaining.`;
+        el.endTitle.textContent = `Level ${s.levelIndex + 1} Complete!`;
+        if (el.endStars) el.endStars.textContent = `${"★".repeat(s.lastStars)}${"☆".repeat(3 - s.lastStars)}`;
+        if (el.btnNextLevel) el.btnNextLevel.classList.toggle("hidden", !s.hasNextLevel);
+        el.endSummary.textContent = `Score: ${s.score} · Reward: +${s.lastReward} Jade · ${s.lives} Harmony left.`;
       } else if (s.mode === GameState.GAME_OVER) {
         el.endEyebrow.textContent = "Shrine Overrun";
         el.endTitle.textContent = "Defeat";
-        el.endSummary.textContent = `The blight reached the shrine on Wave ${s.wave}. Adjust your towers and try again.`;
+        if (el.endStars) el.endStars.textContent = "";
+        if (el.btnNextLevel) el.btnNextLevel.classList.add("hidden");
+        el.endSummary.textContent = `Score: ${s.score} · Reached Wave ${s.wave}. Adjust your towers and try again.`;
       }
 
       el.hudJade.textContent = s.jade;
       el.hudLives.textContent = s.lives;
       el.hudWave.textContent = `${s.wave} / ${s.totalWaves}`;
+      if (el.hudScore) el.hudScore.textContent = s.score;
       if (el.hudStability && el.hudStabilityPill) {
         el.hudStability.textContent = `${s.stability}%`;
         el.hudStabilityPill.classList.toggle("warning", s.crackLevel === 2);
@@ -185,6 +196,7 @@
   document.getElementById("btn-restart-pause").addEventListener("click", () => game.startGame());
   document.getElementById("btn-menu-pause").addEventListener("click", () => game.goToMenu());
   document.getElementById("btn-play-again").addEventListener("click", () => game.startGame());
+  if (el.btnNextLevel) el.btnNextLevel.addEventListener("click", () => game.startNextLevel());
   document.getElementById("btn-menu-end").addEventListener("click", () => game.goToMenu());
   document.getElementById("btn-upgrade").addEventListener("click", () => game.upgradeSelected());
   document.getElementById("btn-sell").addEventListener("click", () => game.sellSelected());
