@@ -803,3 +803,75 @@ body {
 .inspector-actions .btn {
   flex: 1;
 }
+
+/* Responsive layout for laptop, tablet & mobile */
+@media (max-width: 900px) {
+  .app-shell {
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .hud-top {
+    justify-content: center;
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  .hud-pill,
+  .hud-wind,
+  .hud-rotor {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+
+  .rotor-slider {
+    width: 68px;
+  }
+
+  .tower-card {
+    min-width: 142px;
+    padding: 6px 9px;
+  }
+}
+
+@media (max-width: 640px) {
+  body {
+    overflow-y: auto;
+  }
+
+  .app-shell {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .canvas-frame {
+    width: 100%;
+    border-radius: 12px;
+  }
+
+  .tutorial-banner {
+    max-width: calc(100% - 16px);
+    top: 8px;
+    left: 8px;
+    padding: 7px 10px;
+  }
+
+  .tower-inspector {
+    position: static;
+    width: 100%;
+    margin-top: 6px;
+  }
+
+  .menu-card,
+  .modal-card {
+    padding: 20px 18px;
+  }
+
+  .tutorial-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .end-stats {
+    gap: 6px;
+  }
+}
